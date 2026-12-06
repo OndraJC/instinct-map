@@ -1,4 +1,4 @@
 # Simulator hairpin ride: the wait for tiles at each turn of the map (build.sh -a hairpin; Prefetch on or off in ApParams.mc).
 project.manifest = manifest.xml
 base.sourcePath = source;source-local
-base.excludeAnnotations = noautoplay;aprun;apmap;apwalk;apbike;aprot;apshow;aptrip;apride
+base.excludeAnnotations = noautoplay;aprun;apmap;apwalk;apbike;aprot;apshow;aptrip;apride;aptour

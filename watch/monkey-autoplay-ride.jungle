@@ -1,4 +1,4 @@
 # Simulator ride build (build.sh -a ride; a screen recording along Lake Bohinj, see AutoPlay.mc).
 project.manifest = manifest.xml
 base.sourcePath = source;source-local
-base.excludeAnnotations = noautoplay;aprun;apmap;apwalk;apbike;aprot;apshow;aptrip;aphairpin
+base.excludeAnnotations = noautoplay;aprun;apmap;apwalk;apbike;aprot;apshow;aptrip;aphairpin;aptour

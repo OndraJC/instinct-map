@@ -29,11 +29,21 @@ function apInit() as Void {
 (:autoplay)
 var apQueue = [];
 (:autoplay)
+var apBtMs = AP_BT_MS; // "bt <ms>" changes it
+(:autoplay)
+var apStoreMs = 50; // a tile from Storage waits this long before it is made ("store <ms>"; on the watch reading and
+// drawing one takes about 0.3 s, and it waits for the screen updates in between)
+
+(:autoplay)
+function storeDelayMs() as Number {
+    return apStoreMs;
+}
+(:autoplay)
 var apDs = 0; // tenths of a second since the start (AutoPlay's ticks)
 
 (:autoplay)
 function tileRequest(q as Dictionary, cb) as Void {
-    apQueue.add([apDs + AP_BT_MS / 100, q, cb]);
+    apQueue.add([apDs + apBtMs / 100, q, cb]);
 }
 
 (:autoplay)
@@ -80,7 +90,7 @@ var apTrace = false;
 function summaryOverride(s) {
     if (apShow) {
         s.seconds = 1985;
-        s.metres = 7024.0;
+        s.metres = app().act == ACT_BIKE ? 11650.0 : 7024.0;
         s.avgHr = 148;
     } else if (apLong) {
         s.seconds = 5025;
@@ -96,7 +106,7 @@ function dataOverride(v as Array) as Array {
     var run = app().act == ACT_RUN;
     var bike = app().act == ACT_BIKE;
     if (apShow) {
-        return ["3.18", "4:41", "16:07"];
+        return [bike ? "5.71" : "3.18", bike ? "21.6" : "4:41", "16:07"];
     }
     if (apLong) {
         return ["123.45", run ? "10:00" : (bike ? "88.8" : "23:59"), "1:23:45"];
@@ -255,7 +265,7 @@ function script() as Array {
 }
 
 // A presentation of the rotating map for a screen recording (build.sh -a show, the frames recorded from
-// outside, docs/instinct-demo.gif): the local backend with a route of your own active
+// outside): the local backend with a route of your own active
 // (written for bled-demo.gpx: a loop around Lake Bled, plan of 16 steps with its ramps). One run at 4 m/s along 550 m of it, from point 133: a
 // 135-degree bend (6 steps, points 137-144), then the turn back at a viewpoint (8 steps, points 148-156)
 (:autoplay :apshow)
@@ -270,6 +280,35 @@ function script() as Array {
         [4, "seg 133"],
         [6, "select"], // start the run
         [145, "done"],
+    ];
+}
+
+// The tour for the screen recording in ../docs/demo.gif (build.sh -a tour): the local backend (tile-origin/run.sh)
+// with a route of your own active (written for bled-demo.gpx, a loop around Lake Bled, 8 rotation steps: a
+// 135-degree bend at points 133-136, rotations 0, 7, 6). The mode menu, Bike, the map before the start, the start,
+// the bend at 6 m/s with tiles as slow as on the watch (1.3 s a download, two at a time; 0.4 s a tile from
+// Storage), the data page, the menu, pause, save and the summary.
+(:autoplay :aptour)
+function script() as Array {
+    return [
+        [3, "pick-bike"],
+        [3, "zoom16"],
+        [3, "showvalues"],
+        [3, "bt 1300"],
+        [3, "store 400"],
+        [3, "trace"],
+        [3, "demo"],
+        [3, "speed 1.5"],
+        [3, "seg 132"],
+        [8, "select"], // start
+        [9, "speed 6"],
+        [27, "down"], // data page
+        [30, "up"],
+        [31, "menu"],
+        [33, "pop"],
+        [34, "select"], // stop: the pause menu
+        [36, "pause-save"],
+        [40, "done"],
     ];
 }
 
@@ -483,6 +522,10 @@ class AutoPlay {
                     a.heading = new HeadingFilter(); // no course across the jump
                     a._ox = null;
                 }
+            } else if (s.find("bt ") == 0) {
+                apBtMs = s.substring(3, s.length()).toNumber();
+            } else if (s.find("store ") == 0) {
+                apStoreMs = s.substring(6, s.length()).toNumber();
             } else if (s.find("speed ") == 0) {
                 if (a.demo != null) {
                     a.demo.speed = s.substring(6, s.length()).toFloat();

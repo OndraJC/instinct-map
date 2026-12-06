@@ -1,0 +1,4 @@
+# Simulator presentation build (build.sh -a tour): the tour in ../docs/demo.gif (recorded from outside, see AutoPlay.mc).
+project.manifest = manifest.xml
+base.sourcePath = source;source-local
+base.excludeAnnotations = noautoplay;aprun;apmap;apwalk;apbike;aprot;apshow;aptrip;apride;aphairpin

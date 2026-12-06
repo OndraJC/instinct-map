@@ -1,4 +1,4 @@
 # Simulator long-trip build (build.sh -a trip): memory over a 64 km route, see AutoPlay.mc.
 project.manifest = manifest.xml
 base.sourcePath = source;source-local
-base.excludeAnnotations = noautoplay;aprun;apmap;apwalk;apbike;aprot;apshow;apride;aphairpin
+base.excludeAnnotations = noautoplay;aprun;apmap;apwalk;apbike;aprot;apshow;apride;aphairpin;aptour

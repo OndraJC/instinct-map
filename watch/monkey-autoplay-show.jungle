@@ -1,4 +1,4 @@
 # Simulator presentation build (build.sh -a show; the GIF is recorded from outside, see AutoPlay.mc).
 project.manifest = manifest.xml
 base.sourcePath = source;source-local
-base.excludeAnnotations = noautoplay;aprun;apmap;apwalk;apbike;aprot;aptrip;apride;aphairpin
+base.excludeAnnotations = noautoplay;aprun;apmap;apwalk;apbike;aprot;aptrip;apride;aphairpin;aptour

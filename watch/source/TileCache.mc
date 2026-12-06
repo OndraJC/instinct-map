@@ -98,7 +98,7 @@ class TileCache {
                 // from Storage, in a timer callback of its own, one at a time (next to drawing the screen)
                 if (_loadK == null) {
                     _loadK = k;
-                    _loadTimer.start(method(:loadStored), 50, false);
+                    _loadTimer.start(method(:loadStored), storeDelayMs(), false);
                 }
                 continue;
             }
@@ -299,6 +299,12 @@ function debugFail(k as String, code as Number) as Void {
 
 (:noautoplay)
 function debugFail(k as String, code as Number) as Void {
+}
+
+// how long a tile from Storage waits before it is made (autoplay: as slow as on the watch, AutoPlay.mc)
+(:noautoplay)
+function storeDelayMs() as Number {
+    return 50;
 }
 
 // AP STORED key read-ms draw-ms free (a tile from the prefetch Storage)

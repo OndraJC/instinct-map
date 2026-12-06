@@ -13,6 +13,7 @@ Status: **incomplete**, a working prototype tested on one Instinct 2 (walks and 
 ./build.sh -s                         # build (debug) and run in the simulator
 ./build.sh -a                         # autoplay: a Run mode button script, screenshots land in bin/shots/
 ./build.sh -a map                     # the same for Map mode (-a walk: Walk, -a bike: Bike, -a rot: the rotating map)
+./build.sh -a tour                    # the tour in ../docs/demo.gif (see "Recording the demo GIF")
 ./build.sh -r                         # release build (no demo walk)
 INSTINCT_API_BASE=https://map.example.com ./build.sh -c -s   # against your deployed Worker in the simulator
 INSTINCT_API_BASE=https://map.example.com \
@@ -193,11 +194,32 @@ from the movement: only from the route, so all of it is worked out on the server
 - History: the first version jumped 45° at each turn (8 steps). A 16-step version with the ramp and step-by-step
   turning on the watch added 3.8 KB of code; this one is 0.9 KB more than the 8-step one.
 
+## Recording the demo GIF
+
+`../docs/demo.gif` is `build.sh -a tour` (`AutoPlay.mc`), recorded from outside the simulator: the watch region of
+the simulator window grabbed with `grim` about every 80 ms, the frames joined with their real timing (ffmpeg). The
+tour makes the simulator as slow as the watch:
+- each tile request waits 1.3 s, two at a time (`bt 1300`, as measured over Bluetooth);
+- each tile from Storage waits 0.4 s (`store 400`).
+
+The autoplay test code takes 12.7 KB of app memory (free at start: release 40.3 KB, debug 36.0 KB, autoplay
+27.6 KB). The simulator would therefore be short of memory where the watch is not. For the recording, the
+simulator's Instinct 2 had 13,000 B more for watch apps (`memoryLimit` of `watchApp` in
+`~/.Garmin/ConnectIQ/Devices/instinct2/compiler.json`, 98304 → 111304, restored afterwards).
+The recorded run had a first try at the `makeRoom` fix below in it (dropping only tiles not on screen when a tile
+is made). It was no faster in that run (9.5 s after the last step, against 9.1 s without it), so the code here
+does not have it.
+
 ## Not done yet / open
 
 - Battery use not measured.
 - Route alerts (off-route, turns); distance to go.
 - The Instinct 2 has no rotation API: the rotating map uses server-rendered tiles.
+- Making a tile from Storage (`loadStored`) and a finished download (`done`) make room with `makeRoom`, which
+  drops the least recently drawn tiles even when they are on screen. With memory tight, a tile loaded from
+  Storage can push out another tile on screen, so a turn of the map can take much longer than the 2–3 s it
+  usually does (the GIF shows a few seconds of "no map" after the last step of the bend). The fix, dropping only
+  tiles not drawn in the last frame there too (as `makeRoomFor` does), is not done yet.
 - Prefetch with 8 rotation steps and 30 tiles worked well on a walk; the follow-up (prefetch freeing memory
   itself, no ring of tiles around the screen on the route-up map) is in this version but not yet tested on the
   watch. See `../docs/measurements.md`.

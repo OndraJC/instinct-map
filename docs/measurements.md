@@ -217,5 +217,12 @@ time; the version here should prefetch more reliably. That is the next thing to 
 - The simulator runs about 10 times slower while the display is off (DPMS).
 - A simulator launch hangs while a previous app is still on its screen: restart the simulator.
 - `pkill -f` with a plain pattern can match the shell running it. Use `[m]onkeybrains`, or kill from a script.
+- The autoplay test code costs 12.7 KB of app memory (free at start: release 40.3 KB, debug 36.0 KB, autoplay
+  27.6 KB), so autoplay runs are short of memory where the watch is not. Raising the simulated device's
+  `watchApp` `memoryLimit` by 13,000 B gives them the release build's free memory (`watch/README.md`,
+  "Recording the demo GIF").
+- With that, the tour (a 135° bend in 3 steps at 6 m/s, 1.3 s per download, 0.4 s per tile from Storage) took
+  2.4 s for the screen's tiles after the first step, and 9.1 s after the last: tiles made from Storage pushed
+  tiles on screen out of memory (`watch/README.md`, "Not done yet").
 - Until the Rot90 code was removed, the autoplay builds compiled in its benches and started with only about
   15 KB free: too little for the 14 KB `RESPONSE_MEMORY` margin, so they loaded few or no tiles.
