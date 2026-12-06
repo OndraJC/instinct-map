@@ -1,8 +1,22 @@
 # Instinct Map
 
 A route-following map for the **Garmin Instinct 2**, a watch with a 1-bit screen and no maps of its own. You
-upload a GPX route in a small web manager. The watch records your run, walk or ride, and shows a black-and-white
-OpenTopoMap map with the route. Near the route the map turns so the route ahead points up.
+upload a GPX route in a web manager you host yourself. The watch records your run, walk or ride, and shows a
+black-and-white OpenTopoMap map with the route. Near the route the map turns so the route ahead points up.
+
+> [!IMPORTANT]
+> **You need to deploy your own backend before it works on a watch.** This is not an app you can just install:
+> the watch gets its route and every map tile from a server, and nothing is hosted for you. To use it on a
+> watch you deploy:
+> - the **Worker** (`worker/`): the web manager, your routes, and the watch's endpoints. Tested on Cloudflare's
+>   free plan, behind Cloudflare Access;
+> - the **tile origin** (`tile-origin/`): converts OpenTopoMap tiles to the watch's format and turns them for the
+>   route-up map. Any small Linux server.
+>
+> Then you build the watch app yourself, with your server's address and access token compiled in. That's why
+> there is no ready-made app and no Connect IQ Store listing. Step-by-step setup:
+> [docs/infrastructure.md](docs/infrastructure.md). Without a backend, the app runs only in the simulator
+> against a local server ([Quick start](#quick-start-simulator-no-cloud)).
 
 > **Status: incomplete.** A working prototype, built and tested on one Instinct 2 in December 2026 (walks and
 > rides). Expect rough edges: no turn alerts, no off-route alerts, battery use not measured, one device only.
@@ -33,7 +47,8 @@ tile-origin/run.sh       # backend on http://127.0.0.1:8770/: upload a GPX there
 watch/build.sh -s        # build the app and run it in the simulator; the demo walk is in the menu (hold UP)
 ```
 
-For the real watch, the backend has to be reachable over HTTPS: see [docs/infrastructure.md](docs/infrastructure.md).
+For the real watch you need the deployed backend from [docs/infrastructure.md](docs/infrastructure.md), reachable
+over HTTPS; the simulator setup above is not enough.
 
 ## The key ideas
 

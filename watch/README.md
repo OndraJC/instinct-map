@@ -1,5 +1,8 @@
 # Instinct Map (Instinct 2 watch app)
 
+**Needs a deployed backend** (see [../docs/infrastructure.md](../docs/infrastructure.md)): the watch has nothing to
+show without it.
+
 A standalone Connect IQ **watch app** for the Instinct 2: records a run, walk or bike ride, shows a 1-bit map with the
 active route from the backend (north up, or near the route turned so the route ahead points up), and
 pans/zooms like Garmin's own non-touch watches. It talks to the Worker (`../worker`, a `build.sh -c` build); the
