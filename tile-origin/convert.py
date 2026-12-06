@@ -1,4 +1,4 @@
-"""Colour map -> 1 bit (True = black), ported from probes/bw-preview/preview.py.
+"""Colour map -> 1 bit (True = black).
 
 Every method takes an RGB image and the global pixel origin of its top-left corner (patterns are aligned to
 global pixels so neighbouring tiles join) and returns a bool array.

@@ -10,6 +10,11 @@ OpenTopoMap map with the route. Near the route the map turns so the route ahead 
 ![A run around Lake Bled in the simulator: the map turns step by step through a bend and a turnaround](docs/demo-run.gif)
 ![A ride along Lake Bohinj in the simulator: the map turns 180 degrees in 8 steps](docs/demo-ride.gif)
 
+The web manager: upload GPX routes, preview them on OpenTopoMap with the simplified route and its turns, and
+pick the one the watch follows.
+
+![The web manager: routes on the left, the active Lake Bled loop on an OpenTopoMap map with its turns](docs/web-manager.png)
+
 ## What is in here
 
 | Directory | What |
@@ -46,12 +51,30 @@ For the real watch, the backend has to be reachable over HTTPS: see [docs/infras
 
 ## Credits and inspiration
 
-This project was inspired by [Paul Johnston](https://github.com/pauljohnston2025)'s
-[BreadcrumbDataField](https://github.com/pauljohnston2025/breadcrumb-garmin) and its companion app
-[breadcrumb-mobile](https://github.com/pauljohnston2025/breadcrumb-mobile): a breadcrumb trail and map for Garmin
-watches that don't have navigation built in. The GPX processing in `worker/src/route/` (parsing, turn detection,
-simplification, projection) is a port of breadcrumb-mobile's. The watch app itself is written from scratch for the
-Instinct 2 and contains no BreadcrumbDataField code. If you have a watch with a colour screen, use Paul's apps.
+This project was inspired by [Paul Johnston](https://github.com/pauljohnston2025)'s Breadcrumb apps: a
+breadcrumb trail and map for Garmin watches without built-in navigation.
+
+- [BreadcrumbDataField](https://github.com/pauljohnston2025/breadcrumb-garmin), the original Connect IQ
+  datafield: [github.com/pauljohnston2025/breadcrumb-garmin](https://github.com/pauljohnston2025/breadcrumb-garmin)
+- [breadcrumb-mobile](https://github.com/pauljohnston2025/breadcrumb-mobile), its companion phone app: loads
+  GPX files and sends routes to the watch
+
+What this project takes from Paul's work:
+
+- **GPX processing**, ported from breadcrumb-mobile (Kotlin) to TypeScript in `worker/src/route/`:
+  - GPX parsing (`gpx.ts`, from `GpxFileLoader.kt`);
+  - turn detection (`turns.ts`, from `processDirectionInfo` / `calculateDominantBearing` in `Route.kt`);
+  - the geometry helpers and the EPSG:3857 projection (`geo.ts`, from `Route.kt` and the datafield's `latLon2xy`).
+- **The stored route format** (`watchFormat.ts`): the payload of breadcrumb-mobile's `Route2.payload()`, as the
+  datafield's `BreadcrumbTrack.handleRouteV2` reads it. The Worker keeps routes in that form and derives the
+  Instinct's route from it.
+- **The idea and the behaviour**: a map that turns so the way ahead points up, the position drawn below the
+  centre so more of the way ahead is in view, and a breadcrumb trail of the activity. (Here the turn is planned
+  from the route on the server rather than taken from the heading.)
+
+Written for this project, with no BreadcrumbDataField code: the whole watch app (`watch/`: the 1-bit map, tiles
+as text in a custom font, the server-planned rotation, prefetch, the activity recording), the tile origin, the
+tile and rotation code of the Worker, and the web manager. If your watch has a colour screen, use Paul's apps.
 
 Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, SRTM. Map style ©
 [OpenTopoMap](https://opentopomap.org) (CC-BY-SA). Please respect the
