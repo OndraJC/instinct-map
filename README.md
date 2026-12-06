@@ -9,6 +9,11 @@ OpenTopoMap map with the route. Near the route the map turns so the route ahead 
 
 ![The app in the simulator: the mode menu, Bike, the map before the start, a 135° bend of the route-up map with tiles as slow as on the watch, the data page, the menu, pause and the summary](docs/demo.gif)
 
+The web manager: upload GPX routes, preview them on OpenTopoMap with the simplified route and its turns, and
+pick the one the watch follows.
+
+![The web manager: routes on the left, the active Lake Bled loop on an OpenTopoMap map with its turns](docs/web-manager.png)
+
 ## What is in here
 
 | Directory | What |
