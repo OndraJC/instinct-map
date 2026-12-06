@@ -1,0 +1,312 @@
+import Toybox.Application;
+import Toybox.Communications;
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.System;
+import Toybox.Timer;
+import Toybox.WatchUi;
+
+// 1-bit map tiles. A tile arrives as JSON {"t": [5 strings]} (f=c: cut on the server): map-font rows
+// (tools/mapfont.py), string c holding rows c, c + 5, c + 10, ... joined with "\n". A line break moves 5 px down
+// with the map font, so string c drawn at y = c - 1 paints its rows in place: 5 drawText() calls fill a 1-bit
+// BufferedBitmap, the font doing the decoding (0.2 s a tile on the watch against 0.48 s for 128 rows cut here,
+// docs/instinct-tile-measurements.md).
+class TileCache {
+    var _font;
+    var _bmps as Dictionary = {}; // key -> BufferedBitmap
+    var _lru as Array = []; // keys, least recently drawn first
+    var _pending as Dictionary = {}; // key -> true while downloading
+    var _failed as Dictionary = {}; // key -> System.getTimer() when it may be tried again
+    var _queue as Array = []; // [z, x, y, r, rn] wanted, most important first
+    var _inFlight as Number = 0;
+    var _pumping as Boolean = false; // pump() is running (a request may fail at once, calling done() inside it)
+    var _frame as Number = 0; // counts screen updates (newFrame)
+    var _seen as Dictionary = {}; // key -> the frame it was last drawn in
+    var errors as Number = 0;
+    var _loadK = null; // the prefetched tile being made from Storage
+    var _loadTimer = new Timer.Timer();
+    var pf; // Prefetch: the tiles of the next turns of the map in Storage
+    var screenMissing as Number = 0; // tiles on screen not loaded (MapView.drawTiles)
+    var loadsPf as Number = 0; // tiles made from the prefetch Storage
+
+    function initialize() {
+        _font = WatchUi.loadResource(Rez.Fonts.MapFont);
+        pf = new Prefetch(self);
+    }
+
+    // r: route-up rotation (0 = north up), x and y on that rotation's own grid
+    function key(z as Number, x as Number, y as Number, r as Number) as String {
+        return z + "/" + x + "/" + y + "/" + r;
+    }
+
+    function count() as Number {
+        return _bmps.size();
+    }
+
+    function loading() as Number {
+        return _inFlight;
+    }
+
+    // the bitmap if loaded; marks it recently used
+    function get(z as Number, x as Number, y as Number, r as Number) {
+        var k = key(z, x, y, r);
+        var b = _bmps[k];
+        if (b != null) {
+            _lru.remove(k);
+            _lru.add(k);
+            _seen[k] = _frame;
+        }
+        return b;
+    }
+
+    // a new screen update begins: tiles drawn in it (get) are in use until the next one
+    function newFrame() as Void {
+        _frame++;
+    }
+
+    // tiles wanted now, most important first; starts downloads
+    function want(list as Array) as Void {
+        _queue = list;
+        pump();
+    }
+
+    function pump() as Void {
+        if (_pumping) {
+            return; // done() called from inside makeWebRequest: the loop below goes on (no recursion)
+        }
+        _pumping = true;
+        var now = System.getTimer();
+        var rank = {}; // key -> its place in the queue
+        for (var j = 0; j < _queue.size(); j++) {
+            var t = _queue[j];
+            rank[key(t[0], t[1], t[2], t[3])] = j;
+        }
+        var pfBusy = pf.busy();
+        var i = 0;
+        while (_inFlight < TILE_REQUESTS && i < _queue.size()) {
+            var t = _queue[i];
+            i++;
+            var k = key(t[0], t[1], t[2], t[3]);
+            if (_bmps[k] != null || _pending[k] != null) {
+                continue;
+            }
+            var retry = _failed[k];
+            if (retry != null && now - retry < 0) {
+                continue;
+            }
+            if (pf.holds(k)) {
+                // from Storage, in a timer callback of its own, one at a time (next to drawing the screen)
+                if (_loadK == null) {
+                    _loadK = k;
+                    _loadTimer.start(method(:loadStored), 50, false);
+                }
+                continue;
+            }
+            // the next turns (Prefetch) before the ring around the screen
+            if (i - 1 >= screenMissing && pfBusy) {
+                break;
+            }
+            // a response is parsed in app memory before the callback: make room first, but never by dropping a
+            // tile on screen or one wanted before this one (that one would be fetched again at once, and so on)
+            if (!makeRoomFor(RESPONSE_MEMORY, rank, i - 1)) {
+                break;
+            }
+            _pending[k] = true;
+            _inFlight++;
+            debugStart(k);
+            var req = new TileRequest(self, k, t[3] != 0);
+            var q = {"z" => t[0], "x" => t[1], "y" => t[2], "f" => "c"};
+            if (t[3] != 0) {
+                q["r"] = t[3];
+                q["rn"] = t[4];
+            }
+            tileRequest(q, req.method(:onResponse));
+        }
+        _pumping = false;
+        pf.pump();
+    }
+
+    function loadStored() as Void {
+        var k = _loadK;
+        _loadK = null;
+        if (k == null || _bmps[k] != null) {
+            return;
+        }
+        makeRoom(12000);
+        var t0 = System.getTimer();
+        var cut = Application.Storage.getValue("p" + k);
+        var t1 = System.getTimer();
+        if (cut instanceof Array && cut.size() == CUT_N) {
+            _bmps[k] = cutBitmap(cut, _font);
+            _lru.add(k);
+            _seen[k] = _frame; // in use until the next screen update has drawn it (or not)
+            loadsPf++;
+            debugStore(k, t1 - t0, System.getTimer() - t1);
+        }
+        WatchUi.requestUpdate(); // the next update asks for the next one
+    }
+
+    function done(k as String, code as Number, data, rotated as Boolean) as Void {
+        _inFlight--;
+        _pending.remove(k);
+        debugDone(k, code);
+        var cut = data instanceof Dictionary ? data["t"] : null;
+        if (code == 200 && cut instanceof Array && cut.size() == CUT_N) {
+            _failed.remove(k);
+            data = null;
+            makeRoom(0);
+            _bmps[k] = cutBitmap(cut, _font);
+            _lru.add(k);
+            _seen[k] = _frame; // in use until the next screen update has drawn it (or not)
+        } else {
+            errors++;
+            debugFail(k, code);
+            if (rotated && code == 503) {
+                // the server that turns tiles is down (the Worker answers 503 without it; 504 / 502 for a slow or
+                // failed tile, tried again): north up meanwhile, those tiles the Worker still makes itself
+                app().rotationDown();
+            }
+            _failed[k] = System.getTimer() + (code == 404 ? 600000 : 10000);
+        }
+        pump();
+        WatchUi.requestUpdate();
+    }
+
+    // drop least recently drawn tiles until one more fits and `free` bytes stay free
+    // drops least recently drawn tiles that are not in use (drawn in the last frame) and not wanted before
+    // queue place `before`, until `need` bytes are free and the cache has a free place; false if it cannot
+    function makeRoomFor(need as Number, rank as Dictionary, before as Number) as Boolean {
+        var j = 0;
+        while (j < _lru.size() && (_lru.size() >= TILE_CACHE || System.getSystemStats().freeMemory < need)) {
+            var k = _lru[j];
+            var q = rank[k];
+            if (_seen[k] == _frame || (q != null && q < before)) {
+                j++;
+                continue;
+            }
+            _lru.remove(k);
+            _bmps.remove(k);
+            _seen.remove(k);
+        }
+        return _lru.size() < TILE_CACHE && System.getSystemStats().freeMemory >= need;
+    }
+
+    // for Prefetch: drops least recently drawn tiles not in use (drawn in the last frame) until `need` bytes are
+    // free; false if it cannot
+    function freeFor(need as Number) as Boolean {
+        var j = 0;
+        while (j < _lru.size() && System.getSystemStats().freeMemory < need) {
+            var k = _lru[j];
+            if (_seen[k] == _frame) {
+                j++;
+                continue;
+            }
+            _lru.remove(k);
+            _bmps.remove(k);
+            _seen.remove(k);
+        }
+        return System.getSystemStats().freeMemory >= need;
+    }
+
+    function makeRoom(free as Number) as Void {
+        var need = free > 6000 ? free : 6000;
+        while (_lru.size() > 0 && (_lru.size() >= TILE_CACHE || System.getSystemStats().freeMemory < need)) {
+            var k = _lru[0];
+            _lru.remove(k);
+            _bmps.remove(k);
+            _seen.remove(k);
+        }
+    }
+
+    function clear() as Void {
+        _bmps = {};
+        _lru = [];
+        _seen = {};
+        _failed = {};
+    }
+}
+
+// a tile cut on the server (CUT_N strings, tile-origin/fontcode.py cut_rows) drawn into a 1-bit bitmap. The
+// background must stay transparent: an opaque one fills each text line's box over the other strings' rows
+function cutBitmap(cut as Array, font) as Graphics.BufferedBitmap {
+    var bmp = new Graphics.BufferedBitmap({:width => TILE, :height => TILE});
+    var dc = bmp.getDc();
+    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_WHITE);
+    dc.clear();
+    dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+    for (var c = 0; c < CUT_N; c++) {
+        dc.drawText(0, c + ROW_DY, font, cut[c] as String, Graphics.TEXT_JUSTIFY_LEFT);
+    }
+    return bmp;
+}
+
+// a tile request (autoplay builds: delayed as over Bluetooth, AutoPlay.mc)
+(:noautoplay)
+function tileRequest(q as Dictionary, cb) as Void {
+    Communications.makeWebRequest(API_BASE + "/api/watch/i2/tile", q, {
+        :method => Communications.HTTP_REQUEST_METHOD_GET,
+        :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON,
+        :headers => API_HEADERS,
+    }, cb);
+}
+
+class TileRequest {
+    var _cache;
+    var _key;
+    var _rotated;
+
+    function initialize(cache, k, rotated as Boolean) {
+        _cache = cache;
+        _key = k;
+        _rotated = rotated;
+    }
+
+    function onResponse(code as Number, data) as Void {
+        _cache.done(_key, code, data, _rotated);
+    }
+}
+
+// autoplay builds: how long each tile request takes (AP TILE key code ms in-flight)
+(:autoplay)
+var apStarted = {};
+
+(:autoplay)
+function debugStart(k as String) as Void {
+    apStarted[k] = System.getTimer();
+}
+
+(:autoplay)
+function debugDone(k as String, code as Number) as Void {
+    var t = apStarted[k];
+    apStarted.remove(k);
+    if (t != null) {
+        System.println("AP TILE " + k + " " + code + " " + (System.getTimer() - t) + " ms");
+    }
+}
+
+(:noautoplay)
+function debugStart(k as String) as Void {
+}
+
+(:noautoplay)
+function debugDone(k as String, code as Number) as Void {
+}
+
+(:autoplay)
+function debugFail(k as String, code as Number) as Void {
+    System.println("AP FAIL " + k + " " + code + " free " + System.getSystemStats().freeMemory);
+}
+
+(:noautoplay)
+function debugFail(k as String, code as Number) as Void {
+}
+
+// AP STORED key read-ms draw-ms free (a tile from the prefetch Storage)
+(:autoplay)
+function debugStore(k as String, read as Number, make as Number) as Void {
+    System.println("AP STORED " + k + " " + read + " " + make + " free " + System.getSystemStats().freeMemory);
+}
+
+(:noautoplay)
+function debugStore(k as String, read as Number, make as Number) as Void {
+}

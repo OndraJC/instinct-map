@@ -1,0 +1,4 @@
+# Simulator test build, Walk mode script (build.sh -a walk).
+project.manifest = manifest.xml
+base.sourcePath = source;source-local
+base.excludeAnnotations = noautoplay;aprun;apmap;apbike;aprot;apshow;aptrip;apride;aphairpin

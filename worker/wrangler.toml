@@ -1,0 +1,28 @@
+name = "instinct-map"
+main = "src/index.ts"
+compatibility_date = "2026-07-01"
+
+# Cloudflare Access can only protect a hostname on your own zone, never *.workers.dev: serve the Worker on a
+# custom domain (the DNS record and TLS certificate are created on the first `wrangler deploy`).
+# routes = [{ pattern = "map.example.com", custom_domain = true }]
+
+# Web manager (index.html, style.css, app.js bundled from src/ui by `npm run build:ui`).
+# Static files are served before the Worker; /api/* falls through to it.
+[assets]
+directory = "./public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "instinct-map-db"
+database_id = "REPLACE_WITH_YOUR_D1_ID" # from `npx wrangler d1 create instinct-map-db`
+
+[vars]
+# Cloudflare Zero Trust Access (see README.md). Both empty = every request is refused with 401
+# (local dev: DEV_NO_AUTH=1 in .dev.vars instead).
+# Team name, as in <team>.cloudflareaccess.com:
+ACCESS_TEAM_DOMAIN = ""
+# Application Audience (AUD) tag of the Access application that protects the Worker's hostname:
+ACCESS_AUD = ""
+# Instinct tile origin (../tile-origin), e.g. https://tiles-origin.example.com; empty: the Worker converts
+# north-up tiles itself and has no route-up tiles. Its key is the secret TILE_ORIGIN_KEY (scripts/deploy.sh).
+TILE_ORIGIN = ""

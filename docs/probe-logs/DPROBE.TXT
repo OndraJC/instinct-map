@@ -1,0 +1,48 @@
+DP mem 74680/94224 ciq 3.4.4
+DP fonts: map 4264 B, 2-row 4008 B; h 2/2
+DP font tile 0 209 ms; data loaded, prepared 2000 B, after 2528 B, free 69312
+DP font tile 1 399 ms; data loaded, prepared 6144 B, after 2528 B, free 65160
+DP font tile 2 531 ms; data loaded, prepared 8728 B, after 2528 B, free 62568
+DP font tile 3 761 ms; data loaded, prepared 17280 B, after 2528 B, free 51720
+DP font 475 (209 399 531 761) p2000
+DP substr tile 0 86 ms; data loaded, prepared 2000 B, after 0 B, free 69488
+DP substr tile 1 195 ms; data loaded, prepared 6144 B, after 0 B, free 65336
+DP substr tile 2 250 ms; data loaded, prepared 8728 B, after 0 B, free 62744
+DP substr tile 3 373 ms; data loaded, prepared 17280 B, after 0 B, free 54192
+DP substr 226 (86 195 250 373) p2000
+DP rows tile 0 142 ms; data loaded, prepared 5776 B, after 2528 B, free 63120
+DP rows tile 1 234 ms; data loaded, prepared 10904 B, after 2528 B, free 57984
+DP rows tile 2 300 ms; data loaded, prepared 14200 B, after 2528 B, free 54680
+DP rows tile 3 419 ms; data loaded, prepared 24184 B, after 2528 B, free 42400
+DP rows 273 (142 234 300 419) p5776
+DP font2 tile 0 104 ms; data loaded, prepared 2000 B, after 2528 B, free 64544
+DP font2 tile 1 217 ms; data loaded, prepared 6144 B, after 2528 B, free 60392
+DP font2 tile 2 288 ms; data loaded, prepared 8728 B, after 2528 B, free 57800
+DP font2 tile 3 493 ms; data loaded, prepared 17280 B, after 2528 B, free 46960
+DP font2 275 (104 217 288 493) p2000
+DP nl1 tile 0 53 ms; data loaded, prepared 2512 B, after 2528 B, free 61680
+DP nl1 tile 1 106 ms; data loaded, prepared 7696 B, after 2528 B, free 56488
+DP nl1 tile 2 133 ms; data loaded, prepared 11048 B, after 2528 B, free 53128
+DP nl1 tile 3 187 ms; data loaded, prepared 21032 B, after 2528 B, free 40848
+DP nl1 119 (53 106 133 187) p2512
+DP nl2 tile 0 29 ms; data loaded, prepared 2296 B, after 2248 B, free 59824
+DP nl2 tile 1 68 ms; data loaded, prepared 7272 B, after 2248 B, free 54840
+DP nl2 tile 2 92 ms; data loaded, prepared 10488 B, after 2248 B, free 51616
+DP nl2 tile 3 160 ms; data loaded, prepared 20640 B, after 2248 B, free 39176
+DP nl2 87 (29 68 92 160) p2296
+DP bitmap tile 0 17 ms; data -, prepared 0 B, after 6424 B, free 55608
+DP bitmap tile 1 19 ms; data -, prepared 0 B, after 6424 B, free 55600
+DP bitmap tile 2 17 ms; data -, prepared 0 B, after 6424 B, free 55592
+DP bitmap tile 3 16 ms; data -, prepared 0 B, after 6424 B, free 53296
+DP bitmap 17 (17 19 17 16) p0
+DP bmpdraw tile 0 11 ms; data -, prepared 4176 B, after 2248 B, free 53256
+DP bmpdraw tile 1 10 ms; data -, prepared 4176 B, after 2248 B, free 53248
+DP bmpdraw tile 2 10 ms; data -, prepared 4176 B, after 2248 B, free 53240
+DP bmpdraw tile 3 9 ms; data -, prepared 4176 B, after 2248 B, free 50944
+DP bmpdraw 10 (11 10 10 9) p4176
+DP rects tile 0 13 ms; data loaded, prepared 2000 B, after 2528 B, free 52800
+DP rects tile 1 208 ms; data loaded, prepared 6144 B, after 2528 B, free 48648
+DP rects tile 2 312 ms; data loaded, prepared 8728 B, after 2528 B, free 46056
+DP rects tile 3 793 ms; data loaded, prepared 17280 B, after 2528 B, free 35216
+DP rects 331 (13 208 312 793) p2000
+DP all done

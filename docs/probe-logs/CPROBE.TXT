@@ -1,0 +1,9 @@
+CP mem 77416/94224 fw 17.22 ciq 3.4.4
+CP line break: 5 px (font h 2, 2 lines 7, 3 lines 12)
+CP today 481 ms (209 409 534 772)
+CP cut5 198 ms (67 159 224 345)
+CP held tile 2: today 2976 B, cut 2392 B, image 4176 B
+CP Storage today: 45 fit, w 230 r 77 +draw 533 ms
+CP Storage cut: 54 fit, w 255 r 75 +draw 222 ms
+CP Storage image: 20 fit, w 784 r 109 +draw 7 ms
+CP all done

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instinct map dev</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root { --bg: #f4f4f1; --fg: #1c1c1c; --muted: #6b6b6b; --line: #d4d4cf; --accent: #2a5bd7; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #18181a; --fg: #e8e8e6; --muted: #9a9a9a; --line: #333336; --accent: #7aa2ff; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); display: grid;
+         grid-template-columns: minmax(280px, 360px) 1fr; height: 100vh; }
+  aside { padding: 16px; overflow: auto; border-right: 1px solid var(--line); }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  .muted { color: var(--muted); font-size: 12px; }
+  ul { list-style: none; padding: 0; margin: 12px 0; }
+  li { padding: 8px; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 6px; cursor: pointer; }
+  li.active { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  li .row { display: flex; gap: 6px; margin-top: 6px; }
+  button { font: inherit; padding: 3px 8px; border: 1px solid var(--line); background: transparent; color: var(--fg);
+           border-radius: 4px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  #map { height: 100vh; background: #fff; }
+  .leaflet-tile { image-rendering: pixelated; }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: auto 60vh; height: auto; }
+                              #map { height: 60vh; } aside { border-right: 0; } }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Instinct map dev</h1>
+  <div class="muted" id="info"></div>
+  <p><input type="file" id="file" accept=".gpx" multiple></p>
+  <ul id="routes"></ul>
+  <p class="muted">The map is exactly what the watch receives: 1-bit tiles of <span id="ts"></span> px.
+    Blue: the GPX; red dots: the simplified route the watch draws.</p>
+</aside>
+<div id="map"></div>
+<script>
+const WORLD = 2 ** 28; // Web Mercator pixels at zoom 20
+let meta = {}, layers = [];
+const map = L.map('map', { zoomSnap: 1 }).setView([50.08, 14.42], 13);
+
+function worldToLatLng([x, y]) {
+  const lon = x / WORLD * 360 - 180;
+  const n = Math.PI - 2 * Math.PI * y / WORLD;
+  return [180 / Math.PI * Math.atan(Math.sinh(n)), lon];
+}
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+
+async function show(name) {
+  const r = await api('/api/route?name=' + encodeURIComponent(name));
+  layers.forEach(l => l.remove());
+  const line = L.polyline(r.latlons, { color: '#2a5bd7', weight: 3, opacity: 0.6 }).addTo(map);
+  const dots = r.watch.map(p => L.circleMarker(worldToLatLng(p), { radius: 2, color: '#d00', weight: 1 }));
+  layers = [line, L.layerGroup(dots).addTo(map)];
+  map.fitBounds(line.getBounds(), { maxZoom: 15 });
+}
+
+async function refresh() {
+  meta = await api('/api/routes');
+  document.getElementById('info').textContent = `map: ${meta.source} (${meta.method}), zoom up to ${meta.zmax}`;
+  document.getElementById('ts').textContent = meta.tile;
+  if (!refresh.tiles) {
+    refresh.tiles = L.tileLayer('/tile/{z}/{x}/{y}.png', { tileSize: meta.tile, minZoom: 3, maxZoom: meta.zmax,
+      attribution: '© OpenTopoMap (CC-BY-SA), © OpenStreetMap contributors' }).addTo(map);
+  }
+  const ul = document.getElementById('routes');
+  ul.innerHTML = '';
+  for (const r of meta.routes) {
+    const li = document.createElement('li');
+    li.className = r.active ? 'active' : '';
+    li.innerHTML = `<b></b> <span class="muted"></span><div class="row"></div>`;
+    li.querySelector('b').textContent = r.title || r.name;
+    li.querySelector('span').textContent = r.error ? r.error : `${r.km} km, ${r.points} pts${r.active ? ' · active' : ''}`;
+    const row = li.querySelector('.row');
+    const btn = (label, fn) => { const b = document.createElement('button'); b.textContent = label;
+      b.onclick = async e => { e.stopPropagation(); await fn(); refresh(); }; row.append(b); };
+    btn(r.active ? 'Deactivate' : 'Make active', () => api('/api/active?name=' + (r.active ? '' : encodeURIComponent(r.name)), { method: 'POST' }));
+    btn('Delete', () => confirm('Delete ' + r.name + '?') && api('/api/delete?name=' + encodeURIComponent(r.name), { method: 'POST' }));
+    li.onclick = () => show(r.name);
+    ul.append(li);
+  }
+  const active = meta.routes.find(r => r.active);
+  if (active && !refresh.shown) { refresh.shown = true; show(active.name); }
+}
+
+document.getElementById('file').onchange = async e => {
+  for (const f of e.target.files) {
+    await api('/api/routes?name=' + encodeURIComponent(f.name.replace(/[^\w .()+-]/g, '_')), { method: 'POST', body: await f.text() });
+  }
+  e.target.value = '';
+  refresh();
+};
+refresh();
+</script>
+</body>
+</html>

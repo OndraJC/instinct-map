@@ -1,0 +1,61 @@
+"""Generate the map font: a 1 px tall bitmap font that draws 1-bit map rows.
+
+The watch never decodes map pixels itself. A tile arrives as one string per pixel row, and drawText() into
+a 1-bit BufferedBitmap paints it; the font is the decoder. Every glyph is one pixel row:
+
+    U+0100 + b        literal: 8 px, pixel i (left to right) black when bit 7-i of b is set
+    U+0200 + n        n white pixels, n = 1..RUN_MAX (advance only, no ink)
+    U+0300 + n        n black pixels, n = 1..RUN_MAX
+
+All code points are 2 bytes in UTF-8 and need no JSON escaping. The compiler wants a line height of at
+least 2, and "\n" in a drawText() moves further than that, so the watch draws one row per drawText().
+Glyphs are white on transparent (the compiler ignores black ink); a glyph without ink must be 0x0.
+
+    python mapfont.py OUT_DIR       writes mapfont.fnt and mapfont.png
+"""
+import os
+import sys
+
+from PIL import Image
+
+LITERAL = 0x100
+WHITE = 0x200
+BLACK = 0x300
+RUN_MAX = 128  # = the tile size; must match tile-origin/fontcode.py
+
+
+def main(out_dir):
+    os.makedirs(out_dir, exist_ok=True)
+    width = 512  # literals in 4 rows of 64 px glyphs
+    img = Image.new("RGBA", (width, 6), (0, 0, 0, 0))
+    px = img.load()
+    chars = []
+    for b in range(256):
+        x0, y = (b % 64) * 8, b // 64
+        for i in range(8):
+            if b & (0x80 >> i):
+                px[x0 + i, y] = (255, 255, 255, 255)
+        chars.append((LITERAL + b, x0, y, 8))
+    for x in range(RUN_MAX):
+        px[x, 5] = (255, 255, 255, 255)  # row 4 stays empty: white runs, row 5 is full: black runs
+    for n in range(1, RUN_MAX + 1):
+        chars.append((WHITE + n, 0, 4, n))
+        chars.append((BLACK + n, 0, 5, n))
+    img.save(os.path.join(out_dir, "mapfont.png"))
+    lines = [
+        'info face="mapfont" size=1 bold=0 italic=0 charset="" unicode=1 stretchH=100 smooth=0 aa=1 '
+        'padding=0,0,0,0 spacing=0,0',
+        f"common lineHeight=2 base=1 scaleW={width} scaleH=6 pages=1 packed=0",
+        'page id=0 file="mapfont.png"',
+        f"chars count={len(chars)}",
+    ]
+    for cid, x, y, w in sorted(chars):
+        blank = WHITE < cid <= WHITE + RUN_MAX or (cid == LITERAL)
+        gw, gh = (0, 0) if blank else (w, 1)
+        lines.append(f"char id={cid} x={x} y={y} width={gw} height={gh} xoffset=0 yoffset=0 xadvance={w} page=0 chnl=15")
+    with open(os.path.join(out_dir, "mapfont.fnt"), "w") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

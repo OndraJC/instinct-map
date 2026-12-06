@@ -1,0 +1,46 @@
+IP mem free 69168 of 94224, fw 17.22, CIQ 3.4.4, phone true, font h 2 4104 B
+IP sig 1017 ms
+IP img pub: -300 1781 ms
+IP img cfPub: 200 1172 ms 72x72
+IP img ghPub: 200 999 ms 72x72
+IP img zone: -2 30312 ms
+IP img echo: -2 30801 ms
+IP img wdev: -2 31387 ms
+IP img wd8: -2 30703 ms
+IP img wdP: -2 30785 ms
+IP img wdRGB: -2 30765 ms
+IP no image route worked: no tile image runs
+IP tile text cut 200 2739 ms free 60648 233 ch
+IP tile text cut 200 1037 ms free 58968 179 ch
+IP tile text cut 200 1285 ms free 57192 165 ch
+IP tile text cut 200 1118 ms free 55648 147 ch
+IP tile text cut 200 1119 ms free 53312 231 ch
+IP tile text cut 200 1720 ms free 53256 245 ch
+IP tile text cut 200 1349 ms free 53824 169 ch
+IP tile text cut 200 1334 ms free 53160 247 ch
+IP text cut: 1462 ms (1037-2739), 1523 ms/tile, min free 53160
+IP tile text cut again 200 1366 ms free 53112 233 ch
+IP tile text cut again 200 935 ms free 53872 179 ch
+IP tile text cut again 200 1351 ms free 53768 165 ch
+IP tile text cut again 200 998 ms free 53984 147 ch
+IP tile text cut again 200 1335 ms free 53200 231 ch
+IP tile text cut again 200 1774 ms free 53144 245 ch
+IP tile text cut again 200 1293 ms free 53712 169 ch
+IP tile text cut again 200 1546 ms free 53048 247 ch
+IP text cut again: 1324 ms (935-1774), 1347 ms/tile, min free 53048
+IP tile text today 200 1511 ms free 52544 1076 ch
+IP tile text today 200 1116 ms free 53304 694 ch
+IP tile text today 200 1113 ms free 53200 740 ch
+IP tile text today 200 943 ms free 53416 633 ch
+IP tile text today 200 1509 ms free 52632 1023 ch
+IP tile text today 200 1563 ms free 52584 1044 ch
+IP tile text today 200 1296 ms free 53152 758 ch
+IP tile text today 200 1578 ms free 52480 1090 ch
+IP text today: 1328 ms (943-1578), 1351 ms/tile, min free 52480
+IP held: png 0 B, text cut 1856 B per tile
+IP draw png: no image
+IP draw text cut in 5: 220 ms/tile
+IP draw text cut in 2: 127 ms/tile
+IP Storage: no image
+IP fill: no image
+IP all done

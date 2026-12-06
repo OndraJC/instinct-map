@@ -1,0 +1,4 @@
+# Simulator test build, Map mode script (build.sh -a map).
+project.manifest = manifest.xml
+base.sourcePath = source;source-local
+base.excludeAnnotations = noautoplay;aprun;apwalk;apbike;aprot;apshow;aptrip;apride;aphairpin

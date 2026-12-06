@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InstinctMap</title>
+  <meta name="theme-color" content="#1f6f4a">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 26 C10 12 14 24 18 14 S26 8 27 6' fill='none' stroke='%231f6f4a' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>InstinctMap</h1>
+    <div id="sync" class="sync" role="status" aria-live="polite">…</div>
+  </header>
+
+  <main class="layout">
+    <section class="sidebar" aria-label="Routes">
+      <label class="upload" id="dropzone">
+        <input type="file" id="file" accept=".gpx,application/gpx+xml" multiple hidden>
+        <span class="upload-title">Add GPX</span>
+        <span class="upload-hint">Tap to choose or drop files here</span>
+      </label>
+      <div id="uploadStatus" class="notice" hidden></div>
+
+      <ul id="routes" class="routes"></ul>
+      <p id="empty" class="empty" hidden>No routes yet. Export a GPX from your route planner and add it here.</p>
+
+      <section id="details" class="details" hidden>
+        <input id="name" class="name-input" maxlength="64" aria-label="Route name">
+        <dl class="stats" id="stats"></dl>
+        <div class="toggles">
+          <label><input type="checkbox" id="reversed"> Reverse direction</label>
+          <label><input type="checkbox" id="waypointsAsTurns"> Use GPX waypoints as turns</label>
+        </div>
+        <div class="actions">
+          <button id="activate" class="primary">Send to watch</button>
+          <button id="download">Download GPX</button>
+          <button id="delete" class="danger">Delete</button>
+        </div>
+      </section>
+    </section>
+
+    <section class="map-wrap" aria-label="Map">
+      <div id="map"></div>
+      <div class="legend">
+        <span><i class="swatch original"></i>GPX track</span>
+        <span><i class="swatch watch"></i>Simplified route</span>
+        <span><i class="swatch turn"></i>Turn</span>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+TP mem free 75136 of 94224, fw 17.22, CIQ 3.4.4, phone true
+TP tile seq 200 1906 ms free 71512
+TP tile seq 200 1331 ms free 69384
+TP tile seq 200 2082 ms free 66192
+TP tile seq 200 2263 ms free 61904
+TP tile seq 200 1566 ms free 59016
+TP tile seq 200 1867 ms free 59096
+TP tile seq 200 1306 ms free 59528
+TP tile seq 200 1708 ms free 59304
+TP seq: 1753 ms (1306-2263), 1774 ms/tile, 1039 ch
+TP tile seq again 200 1311 ms free 59744
+TP tile seq again 200 1166 ms free 59696
+TP tile seq again 200 1374 ms free 58616
+TP tile seq again 200 2287 ms free 57528
+TP tile seq again 200 1479 ms free 58872
+TP tile seq again 200 1587 ms free 58952
+TP tile seq again 200 1537 ms free 59384
+TP tile seq again 200 1605 ms free 59160
+TP seq again: 1543 ms (1166-2287), 1565 ms/tile, 1039 ch
+TP tile 2 at once 200 1181 ms free 59424
+TP tile 2 at once 200 1976 ms free 59088
+TP tile 2 at once 200 2661 ms free 57928
+TP tile 2 at once 200 3941 ms free 57760
+TP tile 2 at once 200 3628 ms free 58904
+TP tile 2 at once 200 2180 ms free 60400
+TP tile 2 at once 200 1375 ms free 60064
+TP tile 2 at once 200 1812 ms free 60128
+TP 2 at once: 2344 ms (1181-3941), 1251 ms/tile, 762 ch
+TP tile 3 at once 200 1790 ms free 58712
+TP tile 3 at once 200 2818 ms free 58504
+TP tile 3 at once 200 3646 ms free 58832
+TP tile 3 at once 200 3740 ms free 57352
+TP tile 3 at once 200 3573 ms free 59592
+TP tile 3 at once 200 3401 ms free 59960
+TP tile 3 at once 200 1942 ms free 60192
+TP tile 3 at once 200 1416 ms free 60440
+TP 3 at once: 2790 ms (1416-3740), 986 ms/tile, 609 ch
+TP tile 2 at once again 200 1407 ms free 59160
+TP tile 2 at once again 200 2391 ms free 58824
+TP tile 2 at once again 200 2771 ms free 57664
+TP tile 2 at once again 200 3680 ms free 57496
+TP tile 2 at once again 200 3213 ms free 58640
+TP tile 2 at once again 200 1881 ms free 60136
+TP tile 2 at once again 200 1505 ms free 59800
+TP tile 2 at once again 200 1400 ms free 59864
+TP 2 at once again: 2281 ms (1400-3680), 1219 ms/tile, 762 ch
+TP tile turned seq 200 612 ms free 60368
+TP tile turned seq 200 942 ms free 60064
+TP tile turned seq 200 1271 ms free 59488
+TP tile turned seq 200 417 ms free 60384
+TP tile turned seq 200 738 ms free 60208
+TP tile turned seq 200 726 ms free 60264
+TP turned seq: 784 ms (417-1271), 806 ms/tile, 257 ch
+TP tile turned again 200 553 ms free 60240
+TP tile turned again 200 884 ms free 59936
+TP tile turned again 200 1151 ms free 59360
+TP tile turned again 200 543 ms free 60256
+TP tile turned again 200 733 ms free 60080
+TP tile turned again 200 634 ms free 60136
+TP turned again: 749 ms (543-1151), 770 ms/tile, 257 ch
+TP draw: 531 ms/tile
+TP Storage: write 63 ms, read 78 ms, read+draw 610 ms/tile
+TP fill tiles: 62 fit, write 207 ms, read 74 ms
+TP fill 2304 B: 54 fit, write 202 ms, read 74 ms
+TP all done

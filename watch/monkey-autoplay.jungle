@@ -1,0 +1,4 @@
+# Simulator test build: AutoPlay.mc presses the buttons on a fixed script (build.sh -a).
+project.manifest = manifest.xml
+base.sourcePath = source;source-local
+base.excludeAnnotations = noautoplay;apmap;apwalk;apbike;aprot;apshow;aptrip;apride;aphairpin

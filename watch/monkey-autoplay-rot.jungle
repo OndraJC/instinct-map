@@ -1,0 +1,4 @@
+# Simulator test build, route-up script (build.sh -a rot).
+project.manifest = manifest.xml
+base.sourcePath = source;source-local
+base.excludeAnnotations = noautoplay;aprun;apmap;apwalk;apbike;apshow;aptrip;apride;aphairpin
