@@ -8,6 +8,9 @@ const TILE = 128;
 const TILE_CACHE = 12; // tiles kept in memory, ~2.1 KB each (1 bit per pixel)
 const TILE_REQUESTS = 2; // tile downloads in flight at once
 const RESPONSE_MEMORY = 14000; // free app memory needed to start a tile download (-403 below that)
+const STORAGE_MEMORY = 10000; // free app memory made before Prefetch deletes a tile in Storage, and before it
+// writes one plus 4 B per character of the tile (the simulator ran out of memory there at 6.8 KB free, and
+// writing a tile at over 10 KB)
 // drawText() puts this font's glyph row 1 px below y (measured in the simulator)
 const ROW_DY = -1;
 // tiles cut on the server into this many strings (f=c): a line break of the map font moves 5 px down

@@ -190,6 +190,8 @@ class InstinctMapApp extends Application.AppBase {
         i1 = i1 > route.xs.size() - 2 ? route.xs.size() - 2 : i1;
         var best = -1;
         var bestD = 0.0;
+        var cand = []; // i, d of the segments within tie of the nearest so far (the second pass looks only at them:
+        // two passes over a whole route of 300 points tripped the watchdog)
         for (var i = i0; i <= i1; i++) {
             if (far > 0 && farOff(i, x, y, far)) {
                 continue;
@@ -199,17 +201,19 @@ class InstinctMapApp extends Application.AppBase {
                 best = i;
                 bestD = d;
             }
+            if (tie > 0 && d <= bestD + tie) {
+                cand.add(i);
+                cand.add(d);
+            }
         }
         if (tie > 0 && best >= 0 && fix != null && fix.heading != null && heading.moving) {
             var hx = Math.sin(fix.heading);
             var hy = -Math.cos(fix.heading);
             var way = -1; // the nearest of them going the way of travel
             var wayD = 0.0;
-            for (var i = i0; i <= i1; i++) {
-                if (far > 0 && farOff(i, x, y, far)) {
-                    continue;
-                }
-                var d = i == best ? bestD : segDist(i, x, y);
+            for (var j = 0; j < cand.size(); j += 2) {
+                var i = cand[j];
+                var d = cand[j + 1];
                 // ...and not behind the last match before one that is: the heading lags a turn back by a second or two
                 var better = way < 0 || ((i >= _seg) == (way >= _seg) ? d < wayD : i >= _seg);
                 if (d <= bestD + tie && better &&

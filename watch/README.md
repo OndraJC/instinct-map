@@ -208,23 +208,18 @@ The autoplay test code takes 12.7 KB of app memory (free at start: release 40.3 
 27.6 KB). The simulator would therefore be short of memory where the watch is not. For the recording, the
 simulator's Instinct 2 had 13,000 B more for watch apps (`memoryLimit` of `watchApp` in
 `~/.Garmin/ConnectIQ/Devices/instinct2/compiler.json`, 98304 → 111304, restored afterwards).
-The recorded run had a first try at the `makeRoom` fix below in it (dropping only tiles not on screen when a tile
-is made). It was no faster in that run (9.5 s after the last step, against 9.1 s without it), so the code here
-does not have it.
+The GIF was recorded before the Storage fix described in `../docs/measurements.md` ("Simulator notes"): in it,
+the screen after the last step of the bend is still missing tiles when the tour switches to the data page.
 
 ## Not done yet / open
 
 - Battery use not measured.
 - Route alerts (off-route, turns); distance to go.
 - The Instinct 2 has no rotation API: the rotating map uses server-rendered tiles.
-- Making a tile from Storage (`loadStored`) and a finished download (`done`) make room with `makeRoom`, which
-  drops the least recently drawn tiles even when they are on screen. With memory tight, a tile loaded from
-  Storage can push out another tile on screen, so a turn of the map can take much longer than the 2–3 s it
-  usually does (the GIF shows a few seconds of "no map" after the last step of the bend). The fix, dropping only
-  tiles not drawn in the last frame there too (as `makeRoomFor` does), is not done yet.
-- Prefetch with 8 rotation steps and 30 tiles worked well on a walk; the follow-up (prefetch freeing memory
-  itself, no ring of tiles around the screen on the route-up map) is in this version but not yet tested on the
-  watch. See `../docs/measurements.md`.
+- Prefetch with 8 rotation steps and 30 tiles worked well on a walk. The follow-ups are in this version but not
+  yet tested on the watch: prefetch freeing memory itself, no ring of tiles around the screen on the route-up map,
+  tiles from Storage not waiting for a download slot, and the out-of-memory and watchdog fixes found in the
+  simulator. See `../docs/measurements.md`.
 
 ## Licence
 

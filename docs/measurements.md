@@ -221,8 +221,22 @@ time; the version here should prefetch more reliably. That is the next thing to 
   27.6 KB), so autoplay runs are short of memory where the watch is not. Raising the simulated device's
   `watchApp` `memoryLimit` by 13,000 B gives them the release build's free memory (`watch/README.md`,
   "Recording the demo GIF").
-- With that, the tour (a 135° bend in 3 steps at 6 m/s, 1.3 s per download, 0.4 s per tile from Storage) took
-  2.4 s for the screen's tiles after the first step, and 9.1 s after the last: tiles made from Storage pushed
-  tiles on screen out of memory (`watch/README.md`, "Not done yet").
+- With that, the tour (a 135° bend in 3 steps at 6 m/s, 1.3 s per download, 0.4 s per tile from Storage) at
+  first measured 2.4 s for the screen's tiles after the first step and 9.1 s after the last. The 9.1 s was
+  mostly the tour itself: it shows the data page and the menu right after the bend, where no map is drawn. No
+  tile was loaded twice. The real delay was that a tile from Storage waited while both download slots were
+  busy, and that a tile no longer wanted after a turn was still loaded. With those fixed, the screen after each
+  of the three steps was complete in 2.1 s, 2.5 s and 2.9 s, before the data page. In some runs the last tile of
+  the last step comes over Bluetooth (prefetch had not stored it yet) just as the data page opens, and is drawn
+  when the map returns.
+- Running all the autoplay scripts after that found three crashes the tour did not hit:
+  - out of memory writing or deleting a tile in Storage at 6.8 KB free, and writing a tile at over 10 KB free.
+    Prefetch now makes room first (`STORAGE_MEMORY`, 10 KB, plus 4 B per character of the tile) or tries later;
+  - the watchdog in prefetch's planning (it looked up the rotation and computed cos/sin for every route point)
+    and in the search of the whole route for the position (two passes over 300 points). Both now do less per
+    point.
+- Tiles in Storage are deleted at the next start from a list of their keys. The list used to be written only in
+  `onStop`, so after a crash or a killed simulator the tiles stayed in Storage, unknown, and filled it ("PF full"
+  with 1 tile stored). The list is now written before each tile.
 - Until the Rot90 code was removed, the autoplay builds compiled in its benches and started with only about
   15 KB free: too little for the 14 KB `RESPONSE_MEMORY` margin, so they loaded few or no tiles.

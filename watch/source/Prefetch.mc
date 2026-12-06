@@ -18,7 +18,7 @@ import Toybox.System;
 var pfTiles as Number = 30; // tiles ahead kept in Storage (autoplay may change it; 0: off)
 const PF_MAX = 40; // tiles kept at most, other zooms' included (Storage holds about 54 next to the route)
 const PF_STEP = 64; // screen px between the points of the route whose screens are covered
-const PF_SAMPLES = 80; // points looked at at most per list (bounds the work of one callback)
+const PF_SAMPLES = 40; // points looked at at most per list (bounds the work of one callback: the watchdog)
 const PF_RETRY_MS = 10000;
 
 class Prefetch {
@@ -40,7 +40,7 @@ class Prefetch {
 
     function initialize(cache) {
         _cache = cache;
-        // tiles left from an earlier run are not known: start empty
+        // tiles left from an earlier run are not known: start empty (pfKeys is written before each tile)
         var keys = Application.Storage.getValue("pfKeys");
         if (keys instanceof Array) {
             for (var i = 0; i < keys.size(); i++) {
@@ -87,6 +87,9 @@ class Prefetch {
             var keys = _stored.keys();
             for (var i = 0; i < keys.size(); i++) {
                 if (_stored[keys[i]] == z && wanted[keys[i]] == null) {
+                    if (!_cache.freeFor(STORAGE_MEMORY)) {
+                        break; // the rest at the next list
+                    }
                     drop(keys[i]); // passed, or in memory by now
                 }
             }
@@ -106,18 +109,35 @@ class Prefetch {
         var step = (PF_STEP << (WORLD_Z - z)).toFloat();
         var t = app().segT(seg, p[0], p[1]);
         var samples = 0;
+        // the rotation of each segment, followed along the plan [point index, rotation, ...] (not looked up for
+        // each segment: the watchdog counts every instruction of this tick)
+        var rp = route.rotPlan;
+        var pk = 0;
+        var r = 0;
+        var lastR = -1;
+        var c = 1.0;
+        var s = 0.0;
         for (var i = seg; i + 1 < n && samples < PF_SAMPLES && _want.size() < 3 * pfTiles; i++) {
             var ax = route.xs[i].toFloat();
             var ay = route.ys[i].toFloat();
             var dx = route.xs[i + 1] - ax;
             var dy = route.ys[i + 1] - ay;
             var len = Math.sqrt(dx * dx + dy * dy);
-            var r = route.rotationAt(i);
+            while (rp != null && pk + 1 < rp.size() && rp[pk] <= i) {
+                r = rp[pk + 1];
+                pk += 2;
+            }
+            if (r != lastR) {
+                var ang = 2 * Math.PI * r / rn;
+                c = Math.cos(ang).toFloat();
+                s = Math.sin(ang).toFloat();
+                lastR = r;
+            }
             // from the position's place on its segment, from the start of the others (a turn's first screen)
             var d = i == seg ? t * len : 0.0;
             while (d <= len && samples < PF_SAMPLES && _want.size() < 3 * pfTiles) {
                 var k = len > 0 ? d / len : 0.0;
-                addScreen((ax + dx * k).toNumber(), (ay + dy * k).toNumber(), r, rn, z, seen);
+                addScreen((ax + dx * k).toNumber(), (ay + dy * k).toNumber(), r, c, s, z, seen);
                 samples++;
                 d += step;
             }
@@ -126,10 +146,9 @@ class Prefetch {
 
     // the tiles of the screen at world px x, y on rotation r of rn, the position drawn as route up (as
     // MapView.drawMap), those not in memory
-    function addScreen(x as Number, y as Number, r as Number, rn as Number, z as Number, seen as Dictionary) as Void {
-        var ang = 2 * Math.PI * r / rn;
-        var c = Math.cos(ang).toFloat();
-        var s = Math.sin(ang).toFloat();
+    // (c, s: cos and sin of the rotation's angle)
+    function addScreen(x as Number, y as Number, r as Number, c as Float, s as Float, z as Number,
+            seen as Dictionary) as Void {
         var k = 1.0d / (1 << (WORLD_Z - z));
         var fu = (x.toDouble() * c + y.toDouble() * s) * k;
         var fv = (y.toDouble() * c - x.toDouble() * s) * k;
@@ -141,8 +160,12 @@ class Prefetch {
             return; // the same tiles as the point before
         }
         _last = b;
+        var same = l != null && l[0] == r; // the point before was on this rotation: its tiles are done
         for (var ty = b[2]; ty <= b[4]; ty++) {
             for (var tx = b[1]; tx <= b[3]; tx++) {
+                if (same && tx >= l[1] && tx <= l[3] && ty >= l[2] && ty <= l[4]) {
+                    continue; // no key string built for it (the watchdog counts every instruction)
+                }
                 var key = _cache.key(z, tx, ty, r);
                 if (seen[key] == null && _cache._bmps[key] == null && _want.size() < 3 * pfTiles) {
                     seen[key] = true;
@@ -218,12 +241,31 @@ class Prefetch {
         var cut = data instanceof Dictionary ? data["t"] : null;
         if (code == 200 && cut instanceof Array && cut.size() == CUT_N) {
             data = null;
+            // writing to Storage needs app memory of its own, more for a bigger tile (out of memory cannot be
+            // caught): room first, else not kept and asked for again only a minute later
+            var chars = 0;
+            for (var c = 0; c < CUT_N; c++) {
+                chars += (cut[c] as String).length();
+            }
+            if (!_cache.freeFor(STORAGE_MEMORY + 4 * chars)) {
+                _failed[k] = System.getTimer() + 6 * PF_RETRY_MS;
+                _cache.pump();
+                pump();
+                return;
+            }
             _failed.remove(k);
             if (_stored.size() >= PF_MAX) {
                 dropUnwanted();
             }
             if (_stored.size() < PF_MAX) {
                 try {
+                    // the keys first, so the next start deletes this tile even after a crash (onStop not called):
+                    // a tile left unknown in Storage would fill it for good. Deleted keys stay on the list until the
+                    // next write; deleting them again at the start costs nothing.
+                    var ks = _stored.keys();
+                    ks.add(k);
+                    Application.Storage.setValue("pfKeys", ks);
+                    ks = null;
                     Application.Storage.setValue("p" + k, cut);
                     _stored[k] = z;
                     stores++;

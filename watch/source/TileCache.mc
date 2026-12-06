@@ -83,7 +83,8 @@ class TileCache {
         }
         var pfBusy = pf.busy();
         var i = 0;
-        while (_inFlight < TILE_REQUESTS && i < _queue.size()) {
+        // a tile in Storage does not wait for a download slot: the loop goes on for it while both are busy
+        while (i < _queue.size() && (_inFlight < TILE_REQUESTS || _loadK == null)) {
             var t = _queue[i];
             i++;
             var k = key(t[0], t[1], t[2], t[3]);
@@ -101,6 +102,9 @@ class TileCache {
                     _loadTimer.start(method(:loadStored), storeDelayMs(), false);
                 }
                 continue;
+            }
+            if (_inFlight >= TILE_REQUESTS) {
+                continue; // no download slot: only a tile from Storage further on
             }
             // the next turns (Prefetch) before the ring around the screen
             if (i - 1 >= screenMissing && pfBusy) {
@@ -129,7 +133,9 @@ class TileCache {
     function loadStored() as Void {
         var k = _loadK;
         _loadK = null;
-        if (k == null || _bmps[k] != null) {
+        if (k == null || _bmps[k] != null || !pf.holds(k) || !queued(k)) {
+            // made meanwhile, or no longer wanted (the map turned, Prefetch dropped it): the next one at once
+            WatchUi.requestUpdate();
             return;
         }
         makeRoom(12000);
@@ -142,8 +148,21 @@ class TileCache {
             _seen[k] = _frame; // in use until the next screen update has drawn it (or not)
             loadsPf++;
             debugStore(k, t1 - t0, System.getTimer() - t1);
+        } else {
+            pf.drop(k); // gone from Storage: downloaded instead
         }
         WatchUi.requestUpdate(); // the next update asks for the next one
+    }
+
+    // k is wanted now (in the queue of the last screen update)
+    function queued(k as String) as Boolean {
+        for (var j = 0; j < _queue.size(); j++) {
+            var t = _queue[j];
+            if (key(t[0], t[1], t[2], t[3]).equals(k)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     function done(k as String, code as Number, data, rotated as Boolean) as Void {

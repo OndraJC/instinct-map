@@ -124,6 +124,9 @@ zooms). A tile from Storage is on screen in about 0.3 s instead of 1.3 s or more
   stay until the room is needed, so a look at another zoom and back keeps them.
 - Downloads happen only while nothing on screen is missing. To make room for a response, prefetch drops tiles
   not on screen (the ones ahead come back from Storage).
+- A tile on screen that is in Storage is made at once, without waiting for one of the two download slots.
+- Writing or deleting a tile in Storage takes app memory of its own, and running out of memory can't be caught.
+  Prefetch makes room first (`STORAGE_MEMORY`), or tries later.
 - On the route-up map the app does not fetch the ring of tiles around the screen: the tiles ahead come from
   prefetch, and those behind or to the sides would only cost Bluetooth time and memory.
 - The server sends no list: the route and its plan are all the watch needs.
