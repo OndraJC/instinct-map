@@ -27,6 +27,8 @@ the PRG, so such a PRG must not be shared. Without `-c`, `source-local/Backend.m
 
 Requirements: the Connect IQ SDK (the script reads `~/.Garmin/ConnectIQ/current-sdk.cfg`) and a developer key
 (`KEY=path/to/key.der`; without it one is generated in `.keys/`).
+The autoplay screenshots (`-a`) find the simulator window with `hyprctl` and grab it with `grim`, so they work
+on Hyprland (Wayland) only; elsewhere replace those two lines of `build.sh`. The builds themselves don't need them.
 
 ## Modes and buttons
 

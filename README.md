@@ -80,7 +80,22 @@ Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributor
 [OpenTopoMap tile usage rules](https://wiki.openstreetmap.org/wiki/OpenTopoMap): the tile origin caches what
 it fetches.
 
+## Support
+
+If this project is useful to you, you can [buy me a coffee](https://buymeacoffee.com/OndraJC). Paul Johnston, whose
+Breadcrumb apps inspired it, accepts donations too: [paypal.me/pauljohnston2025](https://www.paypal.com/paypalme/pauljohnston2025).
+
 ## Licence
 
 [CC BY-NC-SA 4.0](LICENSE) (Attribution-NonCommercial-ShareAlike 4.0 International), the same licence as Paul
-Johnston's BreadcrumbDataField and breadcrumb-mobile.
+Johnston's BreadcrumbDataField and breadcrumb-mobile. The code in `worker/src/route/` is adapted from
+breadcrumb-mobile (© Paul Johnston, CC BY-NC-SA 4.0): ported from Kotlin to TypeScript, running in the browser,
+with the route reduction reworked (`simplify.ts`).
+
+Not covered by this licence:
+- **Map images**: the map in `docs/demo.gif` and `docs/web-manager.png` is OpenTopoMap (map data ©
+  OpenStreetMap contributors, ODbL; map style © OpenTopoMap, CC-BY-SA). The same applies to the 1-bit tiles the
+  tile origin makes.
+- **The watch** in `docs/demo.gif` is the Instinct 2 device image of Garmin's Connect IQ simulator. Garmin and
+  Instinct are trademarks of Garmin Ltd. or its subsidiaries. This project is not affiliated with or endorsed by
+  Garmin.
