@@ -1,7 +1,8 @@
 # Instinct Map
 
-A route-following map for the **Garmin Instinct 2**, a watch with a 1-bit screen and no maps of its own. You
-upload a GPX route, the watch records your run, walk or ride and shows a black-and-white OpenTopoMap map with
+A route-following map for the **Garmin Instinct 2**, a watch with a 1-bit screen and no maps of its own, with
+**experimental support for the Instinct 3 Solar** (45 and 50 mm), as well as the Instinct 2X Solar and
+Instinct E 45 mm (Android variant only, tested in the simulator so far). You upload a GPX route, the watch records your run, walk or ride and shows a black-and-white OpenTopoMap map with
 the route. Near the route the map turns so the route ahead points up.
 
 > [!WARNING]
