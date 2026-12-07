@@ -1,6 +1,7 @@
 import Toybox.Lang;
 
-// Backend: API_BASE and API_HEADERS come from source-local/Backend.mc (tile-origin/run.sh on this PC), or with
+// Backend: API_BASE and API_HEADERS come from source-local/Backend.mc (tile-origin/run.sh on this PC, or the
+// Android companion android/ on the watch: build.sh -m), or with
 // build.sh -c from a file generated in a temp dir (INSTINCT_API_BASE and the Access service token).
 
 // Map tiles: TILE x TILE px on the Web Mercator pixel grid of each zoom (must match TILE in tile-origin/server.py).

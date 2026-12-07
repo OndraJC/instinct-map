@@ -23,7 +23,7 @@
            border-radius: 4px; cursor: pointer; }
   button:hover { border-color: var(--accent); }
   #map { height: 100vh; background: #fff; }
-  .leaflet-tile { image-rendering: pixelated; }
+  .bw .leaflet-tile { image-rendering: pixelated; }
   @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: auto 60vh; height: auto; }
                               #map { height: 60vh; } aside { border-right: 0; } }
 </style>
@@ -34,8 +34,8 @@
   <div class="muted" id="info"></div>
   <p><input type="file" id="file" accept=".gpx" multiple></p>
   <ul id="routes"></ul>
-  <p class="muted">The map is exactly what the watch receives: 1-bit tiles of <span id="ts"></span> px.
-    Blue: the GPX; red dots: the simplified route the watch draws.</p>
+  <p class="muted">Map: the colour source, or "1-bit (watch)" (top right): exactly what the watch receives, tiles of
+    <span id="ts"></span> px. Blue: the GPX; red dots: the simplified route the watch draws.</p>
 </aside>
 <div id="map"></div>
 <script>
@@ -67,11 +67,26 @@ async function show(name) {
 
 async function refresh() {
   meta = await api('/api/routes');
-  document.getElementById('info').textContent = `map: ${meta.source} (${meta.method}), zoom up to ${meta.zmax}`;
+  document.getElementById('info').textContent = `map: ${meta.source} (${meta.method}), zoom up to ${meta.zmax}`
+    + (meta.status ? ' · ' + meta.status : ''); // the phone companion (android/): its pre-load
+  // follow the pre-load: while it runs, and until it has picked up a newly active route
+  const act = meta.routes.find(r => r.active), st = meta.status || '';
+  clearTimeout(refresh.timer);
+  if (meta.status !== undefined && (/^pre-load/.test(st) || (act && !st.includes(act.name))))
+    refresh.timer = setTimeout(refresh, 3000);
   document.getElementById('ts').textContent = meta.tile;
   if (!refresh.tiles) {
-    refresh.tiles = L.tileLayer('/tile/{z}/{x}/{y}.png', { tileSize: meta.tile, minZoom: 3, maxZoom: meta.zmax,
-      attribution: '© OpenTopoMap (CC-BY-SA), © OpenStreetMap contributors' }).addTo(map);
+    // the colour map by default; "1-bit (watch)" shows the tiles exactly as the watch gets them
+    const attribution = '© OpenTopoMap (CC-BY-SA), © OpenStreetMap contributors';
+    const layers = {
+      'Colour': L.tileLayer('/src/{z}/{x}/{y}', { tileSize: 256, minZoom: 3, maxZoom: meta.zmax, attribution }),
+      '1-bit (watch)': L.tileLayer('/tile/{z}/{x}/{y}.png', { tileSize: meta.tile, minZoom: 3, maxZoom: meta.zmax,
+        attribution, className: 'bw' }),
+    };
+    refresh.tiles = layers[localStorage.getItem('layer')] || layers['Colour'];
+    refresh.tiles.addTo(map);
+    L.control.layers(layers, null, { collapsed: false }).addTo(map);
+    map.on('baselayerchange', e => localStorage.setItem('layer', e.name));
   }
   const ul = document.getElementById('routes');
   ul.innerHTML = '';

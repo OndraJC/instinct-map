@@ -5,6 +5,15 @@ Storage, and Connect IQ 3.4. It has no built-in maps. This project gives it a ma
 near the route the map turns so that the route ahead points up, like a bike computer. Everything here is shaped
 by those limits. The numbers behind each decision are in [measurements.md](measurements.md).
 
+## Two places for the server
+
+Everything the watch needs (the active route, its rotation plan, the converted tiles) comes from a server, which
+runs either in the cloud (the Worker and the tile origin below) or on the phone: the Android companion
+([../android](../android/README.md), alpha) is a Kotlin port of the tile origin's Python (identical output,
+checked by `android/tools/parity.sh`), serving the same API on the phone's 127.0.0.1, which the watch reaches
+through Garmin Connect like any web address. It also pre-loads the map along the active route, so it works without
+a signal. The watch app is the same code for both; `watch/build.sh -m` or `-c` picks the address.
+
 ## The parts
 
 ```

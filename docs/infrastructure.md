@@ -1,5 +1,8 @@
 # Infrastructure: how to set it up
 
+This is the **cloud variant**. The other variant, the **Android companion** ([../android](../android/README.md),
+alpha, untested on a real watch), needs none of this: the phone is the server. Both are early stage, for testing.
+
 Written so that a person or an agent can build the whole thing from scratch: on Cloudflare (what it was built
 and tested on), or somewhere else. Nothing here names a real account: replace every `example.com` value with
 your own.

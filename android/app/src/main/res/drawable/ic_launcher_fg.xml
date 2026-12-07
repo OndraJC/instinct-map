@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a route on a 1-bit map: black on white, as on the watch -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#000000" android:strokeWidth="2" android:fillColor="#00000000"
+        android:pathData="M30,38 L78,38 M30,54 L78,54 M30,70 L78,70 M38,30 L38,78 M54,30 L54,78 M70,30 L70,78" />
+    <path android:strokeColor="#000000" android:strokeWidth="7" android:fillColor="#00000000"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M34,76 L46,60 L58,64 L74,34" />
+</vector>

@@ -7,6 +7,12 @@
 #                             screenshot of the watch screen at every "AP SHOT <name>" (bin/shots/<name>.png)
 #   watch/build.sh -a map     ... the Map mode script (-a walk: Walk, -a bike: Bike, -a ride / trip / hairpin: rides)
 #   watch/build.sh -r         release build (no demo walk)
+#   watch/build.sh -m         for the Android companion (../android): the same app, talking to http://127.0.0.1:8770
+#                             on the phone through Garmin Connect (source-local/Backend.mc) ->
+#                             bin/InstinctMap-phone-instinct2.prg; -m -r is the build for the watch.
+#                             DEVICES="instinct2x instinct3solar45mm" (or all): test builds of the same code for the
+#                             other 176 x 176 Instincts (the Instinct 3 Solar file covers 45 and 50 mm), from a
+#                             generated manifest: manifest.xml stays Instinct 2 only. -s / -a run the first one.
 #   watch/build.sh -c         against your deployed backend instead of the local one; combines with the others
 #                             (-c -r for the watch). From the environment:
 #                               INSTINCT_API_BASE        e.g. https://map.example.com (required with -c)
@@ -20,13 +26,14 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here"
 sdk=$(cat ~/.Garmin/ConnectIQ/current-sdk.cfg)
-run=0; autoplay=0; release=(); cloud=0
-while getopts "sarc" o; do
+run=0; autoplay=0; release=(); cloud=0; phone=0
+while getopts "sarcm" o; do
     case $o in
         s) run=1 ;;
         a) run=1; autoplay=1 ;;
         r) release=(-r) ;;
         c) cloud=1 ;;
+        m) phone=1 ;;
         *) exit 2 ;;
     esac
 done
@@ -40,7 +47,27 @@ jungle=monkey.jungle
 shift $((OPTIND - 1))
 [[ $autoplay == 1 ]] && jungle=monkey-autoplay.jungle
 [[ $autoplay == 1 && -n ${1:-} ]] && jungle=monkey-autoplay-$1.jungle
+[[ $phone == 1 && $cloud == 1 ]] && { echo "-m and -c exclude each other" >&2; exit 2; }
 src=$here/source; out=${OUT:-bin/InstinctMap.prg} # OUT: another file (a release build next to a simulator run)
+devices=(instinct2)
+if [[ $phone == 1 ]]; then
+    read -ra devices <<<"${DEVICES:-instinct2}"
+    phone_all=(instinct2 instinct2x instinct3solar45mm)
+    [[ ${devices[0]} == all ]] && devices=("${phone_all[@]}")
+    ptmp=$(mktemp -d); trap 'rm -rf "$ptmp"' EXIT
+    # manifest.xml with the other Instincts among its products, for this build only
+    products=$(printf '            <iq:product id="%s"/>\n' "${phone_all[@]}")
+    awk -v p="$products" '/<iq:product id="instinct2"\/>/ { printf "%s", p; next } { print }' manifest.xml >"$ptmp/manifest.xml"
+    # the chosen jungle on that manifest (a second jungle may not reset project.manifest); its paths made
+    # absolute, as a jungle's paths are relative to its own directory
+    awk -v m="$ptmp/manifest.xml" -v h="$here" '
+        /^project.manifest/ { print "project.manifest = " m; next }
+        /^base.sourcePath/ { n = split($3, a, ";"); s = ""; for (i = 1; i <= n; i++) s = s (i > 1 ? ";" : "") h "/" a[i]
+                             print "base.sourcePath = " s; next }
+        { print }
+        END { print "base.resourcePath = " h "/resources" }' "$jungle" >"$ptmp/phone.jungle"
+    jungle=$ptmp/phone.jungle
+fi
 if [[ $cloud == 1 ]]; then
     tmp=$(umask 077 && mktemp -d -p "${XDG_RUNTIME_DIR:-/tmp}" instinct-build.XXXXXX)
     trap 'shred -u "$tmp"/* 2>/dev/null || true; rm -rf "$tmp"' EXIT
@@ -65,8 +92,14 @@ MC
     printf 'base.sourcePath = %s;%s\n' "$src" "$tmp" >"$tmp/cloud.jungle"
     jungle="$jungle;$tmp/cloud.jungle"
 fi
-echo "Building InstinctMap ($([[ $cloud == 1 ]] && echo "$INSTINCT_API_BASE" || echo 'local backend'))"
-"$sdk/bin/monkeyc" -d instinct2 -f "$jungle" -o "$out" -y "$key" -l 0 "${release[@]}"
+echo "Building InstinctMap ($([[ $cloud == 1 ]] && echo "$INSTINCT_API_BASE" || { [[ $phone == 1 ]] && echo 'Android companion'; } || echo 'local backend'))"
+for dev in "${devices[@]}"; do
+    [[ $phone == 1 ]] && out=${OUT:-bin/InstinctMap-phone-$dev.prg}
+    [[ ${#devices[@]} -gt 1 ]] && echo "  $dev -> $out"
+    "$sdk/bin/monkeyc" -d "$dev" -f "$jungle" -o "$out" -y "$key" -l 0 "${release[@]}"
+    [[ $dev == "${devices[0]}" ]] && first=$out
+done
+out=$first
 [[ $run == 1 ]] || exit 0
 
 if ! pgrep -f "$sdk/bin/simulator" >/dev/null; then
@@ -75,7 +108,7 @@ if ! pgrep -f "$sdk/bin/simulator" >/dev/null; then
     sleep 8
 fi
 : >bin/sim.log
-"$sdk/bin/monkeydo" bin/InstinctMap.prg instinct2 >>bin/sim.log 2>&1 &
+"$sdk/bin/monkeydo" "$out" "${devices[0]}" >>bin/sim.log 2>&1 &
 pid=$!
 [[ $autoplay == 1 ]] || { echo "running (pid $pid), log: $here/bin/sim.log"; exit 0; }
 

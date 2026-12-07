@@ -1,7 +1,8 @@
 # Instinct Map (Instinct 2 watch app)
 
-**Needs a deployed backend** (see [../docs/infrastructure.md](../docs/infrastructure.md)): the watch has nothing to
-show without it.
+**Needs a server**: either the Android companion on your phone ([../android](../android/README.md), `build.sh -m`;
+alpha, untested on a real watch) or a deployed cloud backend ([../docs/infrastructure.md](../docs/infrastructure.md),
+`build.sh -c`). The watch has nothing to show without one of them. Early stage, for testing only.
 
 A standalone Connect IQ **watch app** for the Instinct 2: records a run, walk or bike ride, shows a 1-bit map with the
 active route from the backend (north up, or near the route turned so the route ahead points up), and
@@ -9,7 +10,9 @@ pans/zooms like Garmin's own non-touch watches. It talks to the Worker (`../work
 route-up map tiles come from the tile origin (`../tile-origin`), see [../docs/infrastructure.md](../docs/infrastructure.md).
 In the simulator it can also use `../tile-origin/run.sh` on the same PC as its whole backend.
 
-Status: **incomplete**, a working prototype tested on one Instinct 2 (walks and rides, December 2026).
+Status: **early stage**, a prototype tested on one Instinct 2 with the cloud backend (walks and rides, December
+2026). The Android variant (`-m`) also has test builds for the Instinct 2X Solar and the Instinct 3 Solar 45/50 mm
+(`DEVICES=all`), run only in the simulator.
 
 ```bash
 ../tile-origin/run.sh                 # local backend on http://127.0.0.1:8770/ (web manager: upload GPX, pick the active route)
@@ -21,9 +24,12 @@ Status: **incomplete**, a working prototype tested on one Instinct 2 (walks and 
 INSTINCT_API_BASE=https://map.example.com ./build.sh -c -s   # against your deployed Worker in the simulator
 INSTINCT_API_BASE=https://map.example.com \
 CF_ACCESS_CLIENT_ID=... CF_ACCESS_CLIENT_SECRET=... ./build.sh -c -r   # the build for the watch
+./build.sh -m -r                      # the build for the Android companion: bin/InstinctMap-phone-instinct2.prg
+DEVICES=all ./build.sh -m -r          # ... plus the Instinct 2X Solar and 3 Solar test builds
 ```
 
-Copy `bin/InstinctMap.prg` to `GARMIN/Apps` on the watch (USB). `-c` combines with the others. With
+Copy `bin/InstinctMap.prg` (or the `-m` build's `bin/InstinctMap-phone-<device>.prg`) to `GARMIN/Apps` on the
+watch (USB). `-c` combines with the others. With
 `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET` set (a Cloudflare Access service token) it compiles them into
 the PRG, so such a PRG must not be shared. Without `-c`, `source-local/Backend.mc` points at
 `http://127.0.0.1:8770` (plain HTTP works in the simulator only).

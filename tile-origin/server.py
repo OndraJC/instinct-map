@@ -20,6 +20,7 @@ Tile origin mode (a server, deploy.sh, behind a Cloudflare Tunnel; the Worker fo
                     along the active route through the Worker (warm.py)
 Converted tiles are kept in cache/out/ as well, so a restart does not convert them again.
     GET /tile/<z>/<x>/<y>.png       the same 1-bit tile as a PNG (TILE px grid, Leaflet tileSize = TILE)
+    GET /src/<z>/<x>/<y>            the colour source tile (256 px) from the disk cache: the page's default view
 """
 import hashlib
 import hmac
@@ -78,11 +79,11 @@ _last_web = 0.0  # last time the web manager was used: the watch checks more oft
 
 # ---------------------------------------------------------------- source tiles
 
-def source_tile(z, x, y):
-    """256 px colour tile (RGB), cached on disk; white where the source has none."""
+def source_bytes(z, x, y):
+    """the source tile as the source sent it (PNG or JPEG), cached on disk; b"" where it has none"""
     n = 1 << z
     if not (0 <= y < n):
-        return Image.new("RGB", (256, 256), "white")
+        return b""
     x %= n
     path = CACHE / SRC_NAME / str(z) / str(x) / f"{y}.img"
     with _locks_guard:
@@ -99,7 +100,12 @@ def source_tile(z, x, y):
                 data = b""
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
-        data = path.read_bytes()
+        return path.read_bytes()
+
+
+def source_tile(z, x, y):
+    """256 px colour tile (RGB); white where the source has none."""
+    data = source_bytes(z, x, y)
     if not data:
         return Image.new("RGB", (256, 256), "white")
     img = Image.open(io.BytesIO(data)).convert("RGB")
@@ -341,6 +347,12 @@ class Handler(BaseHTTPRequestHandler):
             m = re.fullmatch(r"/tile/(\d+)/(\d+)/(\d+)\.png", u.path)
             if m:
                 return self.send(200, tile_png(*map(int, m.groups())), "image/png")
+            m = re.fullmatch(r"/src/(\d+)/(\d+)/(\d+)", u.path)  # the colour source, for the web manager
+            if m:
+                data = source_bytes(*map(int, m.groups()))
+                if not data:
+                    return self.send(404, {"error": "no tile"})
+                return self.send(200, data, "image/jpeg" if data[:2] == b"\xff\xd8" else "image/png")
             if u.path == "/api/routes":
                 return self.send(200, {"routes": list_routes(), "source": SRC_NAME, "method": METHOD,
                                        "tile": TILE, "zmax": SRC["zmax"]})

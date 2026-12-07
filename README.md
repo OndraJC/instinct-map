@@ -1,25 +1,44 @@
 # Instinct Map
 
 A route-following map for the **Garmin Instinct 2**, a watch with a 1-bit screen and no maps of its own. You
-upload a GPX route in a web manager you host yourself. The watch records your run, walk or ride, and shows a
-black-and-white OpenTopoMap map with the route. Near the route the map turns so the route ahead points up.
+upload a GPX route, the watch records your run, walk or ride and shows a black-and-white OpenTopoMap map with
+the route. Near the route the map turns so the route ahead points up.
+
+> [!WARNING]
+> **Early stage, for testing only.** A prototype: the cloud variant was built and tested on one Instinct 2 in
+> December 2026 (walks and rides); the Android variant is **alpha and has not been tried on a real phone and
+> watch yet** (only in the Android emulator against the Connect IQ simulator). Expect rough edges: no turn
+> alerts, no off-route alerts, battery use not measured.
+
+## Two variants
+
+The watch gets its route and every map tile from a server. You choose where that server runs; the watch app is
+the same code, built for one or the other.
+
+| | **Android companion** ([`android/`](android/)) | **Cloud backend** ([`worker/`](worker/) + [`tile-origin/`](tile-origin/)) |
+|---|---|---|
+| Server | an app on your Android phone (127.0.0.1, through Garmin Connect) | your own Cloudflare Worker and a small Linux server |
+| Setup | install the APK, copy the PRG to the watch | deploy both, then build the watch app with your address and token ([docs/infrastructure.md](docs/infrastructure.md)) |
+| Routes | the app's screen; share a GPX to it | a web manager in the browser |
+| Offline | the map along the active route is pre-loaded on the phone | needs a signal (tiles come from the cloud) |
+| Phones | Android only, sideloaded | any phone with Garmin Connect |
+| Status | alpha, untested on a real watch | tested on one Instinct 2 |
+| Watch build | `watch/build.sh -m -r` (or a [release](https://github.com/OndraJC/instinct-map/releases)) | `watch/build.sh -c -r` |
 
 > [!IMPORTANT]
-> **You need to deploy your own backend before it works on a watch.** This is not an app you can just install:
-> the watch gets its route and every map tile from a server, and nothing is hosted for you. To use it on a
-> watch you deploy:
+> **Nothing is hosted for you.** With the Android companion the phone is the server. With the cloud variant you
+> need to **deploy your own backend** first:
 > - the **Worker** (`worker/`): the web manager, your routes, and the watch's endpoints. Tested on Cloudflare's
 >   free plan, behind Cloudflare Access;
 > - the **tile origin** (`tile-origin/`): converts OpenTopoMap tiles to the watch's format and turns them for the
 >   route-up map. Any small Linux server.
 >
-> Then you build the watch app yourself, with your server's address and access token compiled in. That's why
-> there is no ready-made app and no Connect IQ Store listing. Step-by-step setup:
-> [docs/infrastructure.md](docs/infrastructure.md). Without a backend, the app runs only in the simulator
-> against a local server ([Quick start](#quick-start-simulator-no-cloud)).
+> Then you build the watch app yourself, with your server's address and access token compiled in. There is no
+> Connect IQ Store listing. Step-by-step setup: [docs/infrastructure.md](docs/infrastructure.md). Without either,
+> the app runs only in the simulator against a local server ([Quick start](#quick-start-simulator-no-cloud)).
 
-> **Status: incomplete.** A working prototype, built and tested on one Instinct 2 in December 2026 (walks and
-> rides). Expect rough edges: no turn alerts, no off-route alerts, battery use not measured, one device only.
+Watches: the **Instinct 2** is the target. The Android variant also has test builds for the **Instinct 2X
+Solar** and the **Instinct 3 Solar** (45 and 50 mm), all 176 x 176 px: same code, run only in the simulator.
 
 ![The app in the simulator: the mode menu, Bike, the map before the start, a 135° bend of the route-up map with tiles as slow as on the watch, the data page, the menu, pause and the summary](docs/demo.gif)
 
@@ -32,6 +51,7 @@ pick the one the watch follows.
 
 | Directory | What |
 |---|---|
+| [`android/`](android/) | The Android companion (Kotlin): the phone serves the route and the tiles to the watch, pre-loads the map along the route, and shows the web manager; GPX shared to it becomes the active route. Alpha. |
 | [`watch/`](watch/) | The Connect IQ watch app (Monkey C): Run / Walk / Bike recording or map only, the 1-bit map, the route, the route-up map, prefetch of the tiles ahead into Storage, a data page. |
 | [`worker/`](worker/) | A Cloudflare Worker (TypeScript, Hono, D1): the web manager (upload GPX, preview on OpenTopoMap, pick the active route) and the watch's endpoints for the route and the tiles. |
 | [`tile-origin/`](tile-origin/) | A Python tile server: converts OpenTopoMap tiles to 1 bit, north up or turned for the route-up map, in the watch's text format. Deployed on a small Linux server behind a Cloudflare Tunnel. On a PC it is the complete local backend for the simulator. |
@@ -47,8 +67,9 @@ tile-origin/run.sh       # backend on http://127.0.0.1:8770/: upload a GPX there
 watch/build.sh -s        # build the app and run it in the simulator; the demo walk is in the menu (hold UP)
 ```
 
-For the real watch you need the deployed backend from [docs/infrastructure.md](docs/infrastructure.md), reachable
-over HTTPS; the simulator setup above is not enough.
+For the real watch you need one of the two variants: the Android companion ([android/README.md](android/README.md)),
+or the deployed backend from [docs/infrastructure.md](docs/infrastructure.md), reachable over HTTPS. The simulator
+setup above is not enough.
 
 ## The key ideas
 

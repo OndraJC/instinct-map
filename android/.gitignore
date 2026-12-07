@@ -1,0 +1,8 @@
+# Gradle and build output, the local SDK path, the APK
+.gradle/
+.kotlin/
+build/
+*/build/
+local.properties
+bin/
+*.apk

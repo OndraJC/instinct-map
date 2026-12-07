@@ -248,7 +248,11 @@ class TileCache {
 // a tile cut on the server (CUT_N strings, tile-origin/fontcode.py cut_rows) drawn into a 1-bit bitmap. The
 // background must stay transparent: an opaque one fills each text line's box over the other strings' rows
 function cutBitmap(cut as Array, font) as Graphics.BufferedBitmap {
-    var bmp = new Graphics.BufferedBitmap({:width => TILE, :height => TILE});
+    // Connect IQ 4+ (Instinct 3) has only createBufferedBitmap(); the Instinct 2 (3.4) only the constructor
+    var opts = {:width => TILE, :height => TILE};
+    var bmp = (Graphics has :createBufferedBitmap)
+        ? Graphics.createBufferedBitmap(opts).get() as Graphics.BufferedBitmap
+        : new Graphics.BufferedBitmap(opts);
     var dc = bmp.getDc();
     dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_WHITE);
     dc.clear();

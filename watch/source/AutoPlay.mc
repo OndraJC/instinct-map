@@ -490,7 +490,9 @@ class AutoPlay {
                 var sub = WatchUi.getSubscreen();
                 System.println("AP SUB " + sub.x + "," + sub.y + " " + sub.width + "x" + sub.height);
                 for (var f = 0; f < fonts.size(); f++) {
-                    var b = new Graphics.BufferedBitmap({:width => 4, :height => 4});
+                    var o = {:width => 4, :height => 4}; // createBufferedBitmap: Connect IQ 4+ (Instinct 3)
+                    var b = (Graphics has :createBufferedBitmap)
+                        ? Graphics.createBufferedBitmap(o).get() as Graphics.BufferedBitmap : new Graphics.BufferedBitmap(o);
                     var bdc = b.getDc();
                     System.println("AP FONT " + names[f] + " h " + Graphics.getFontHeight(fonts[f]) + " w188 " +
                         bdc.getTextWidthInPixels("188", fonts[f]) + " w1:23:45 " + bdc.getTextWidthInPixels("1:23:45", fonts[f]) +
