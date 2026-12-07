@@ -30,12 +30,13 @@ was inspired by it, but shares no code with it.
    notifications and "always run in background" when asked: the server must keep running with the phone asleep.
 2. Copy the PRG for your watch to `GARMIN/Apps` on the watch (USB):
 
-   | Watch | File |
+   | Watch | Release file |
    |---|---|
-   | Instinct 2 / 2 Solar (the target) | `InstinctMap-phone-instinct2.prg` |
-   | Instinct 2X Solar (test build) | `InstinctMap-phone-instinct2x.prg` |
-   | Instinct 3 Solar 45 mm / 50 mm (test build) | `InstinctMap-phone-instinct3solar45mm.prg` |
-   | Instinct E 45 mm (test build) | `InstinctMap-phone-instincte45mm.prg` |
+   | Instinct 2 / 2 Solar (the target), Instinct 2X Solar (test build) | `InstinctMap-phone-instinct2.prg` |
+   | Instinct 3 Solar 45 mm / 50 mm, Instinct E 45 mm (test builds) | `InstinctMap-phone-instinct3.prg` |
+
+   The builds for the 2 and 2X are byte-identical (same Connect IQ version and memory), and so are those for the
+   3 Solar and E 45 mm, so a release has one file per pair. `watch/build.sh -m` still builds one file per device.
 
 3. Garmin Connect must be installed and paired with the watch: it carries the watch's requests to the app.
 4. In the app: upload a GPX (or share one to the app from another app), make it active, wait for the map
