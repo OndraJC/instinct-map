@@ -24,6 +24,8 @@ tile-origin in the simulator. Paul Johnston's [Breadcrumb companion](https://git
 serves its tiles the same way (an HTTP server on the phone's 127.0.0.1, fetched with `makeWebRequest`); this app
 was inspired by it, but shares no code with it.
 
+<img src="../docs/android-companion.png" width="300" alt="The app: the routes, the active Lake Bled loop pre-loaded on the phone (805 tiles), the 1-bit map the watch gets">
+
 ## Install (from a release)
 
 1. Install `InstinctMapCompanion.apk` on the phone (allow installing from unknown sources), open it, allow

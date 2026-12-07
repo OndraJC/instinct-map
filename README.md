@@ -44,9 +44,13 @@ Solar**, the **Instinct 3 Solar** (45 and 50 mm) and the **Instinct E 45 mm**, a
 ![The app in the simulator: the mode menu, Bike, the map before the start, a 135° bend of the route-up map with tiles as slow as on the watch, the data page, the menu, pause and the summary](docs/demo.gif)
 
 The web manager: upload GPX routes, preview them on OpenTopoMap with the simplified route and its turns, and
-pick the one the watch follows.
+pick the one the watch follows. On the left in a browser (cloud variant), on the right the same page in the
+Android companion, here with the "1-bit (watch)" map: what the watch receives.
 
-![The web manager: routes on the left, the active Lake Bled loop on an OpenTopoMap map with its turns](docs/web-manager.png)
+<p>
+  <img src="docs/web-manager.png" width="74%" alt="The web manager: routes on the left, the active Lake Bled loop on an OpenTopoMap map with its turns">
+  <img src="docs/android-companion.png" width="23%" alt="The Android companion: the routes, the map of the active Lake Bled loop pre-loaded on the phone, the 1-bit map the watch gets">
+</p>
 
 ## What is in here
 
@@ -130,7 +134,7 @@ breadcrumb-mobile (© Paul Johnston, CC BY-NC-SA 4.0): ported from Kotlin to Typ
 with the route reduction reworked (`simplify.ts`).
 
 Not covered by this licence:
-- **Map images**: the map in `docs/demo.gif` and `docs/web-manager.png` is OpenTopoMap (map data ©
+- **Map images**: the map in `docs/demo.gif`, `docs/web-manager.png` and `docs/android-companion.png` is OpenTopoMap (map data ©
   OpenStreetMap contributors, ODbL; map style © OpenTopoMap, CC-BY-SA). The same applies to the 1-bit tiles the
   tile origin makes.
 - **The watch** in `docs/demo.gif` is the Instinct 2 device image of Garmin's Connect IQ simulator. Garmin and
