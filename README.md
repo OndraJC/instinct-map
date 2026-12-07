@@ -45,11 +45,11 @@ Solar**, the **Instinct 3 Solar** (45 and 50 mm) and the **Instinct E 45 mm**, a
 
 The web manager: upload GPX routes, preview them on OpenTopoMap with the simplified route and its turns, and
 pick the one the watch follows. On the left in a browser (cloud variant), on the right the same page in the
-Android companion, here with the "1-bit (watch)" map: what the watch receives.
+Android companion; both can switch the map to "1-bit (watch)", what the watch receives.
 
 <p>
   <img src="docs/web-manager.png" width="74%" alt="The web manager: routes on the left, the active Lake Bled loop on an OpenTopoMap map with its turns">
-  <img src="docs/android-companion.png" width="23%" alt="The Android companion: the routes, the map of the active Lake Bled loop pre-loaded on the phone, the 1-bit map the watch gets">
+  <img src="docs/android-companion.png" width="23%" alt="The Android companion: the routes and the active Lake Bled loop on the colour map, its map pre-loaded on the phone">
 </p>
 
 ## What is in here
