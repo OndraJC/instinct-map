@@ -10,8 +10,8 @@
 #   watch/build.sh -m         for the Android companion (../android): the same app, talking to http://127.0.0.1:8770
 #                             on the phone through Garmin Connect (source-local/Backend.mc) ->
 #                             bin/InstinctMap-phone-instinct2.prg; -m -r is the build for the watch.
-#                             DEVICES="instinct2x instinct3solar45mm" (or all): test builds of the same code for the
-#                             other 176 x 176 Instincts (the Instinct 3 Solar file covers 45 and 50 mm), from a
+#                             DEVICES="instinct2x instinct3solar45mm instincte45mm" (or all): test builds of the same code for the
+#                             other 176 x 176 Instincts (2X Solar, 3 Solar: one file for 45 and 50 mm, E 45 mm), from a
 #                             generated manifest: manifest.xml stays Instinct 2 only. -s / -a run the first one.
 #   watch/build.sh -c         against your deployed backend instead of the local one; combines with the others
 #                             (-c -r for the watch). From the environment:
@@ -52,7 +52,7 @@ src=$here/source; out=${OUT:-bin/InstinctMap.prg} # OUT: another file (a release
 devices=(instinct2)
 if [[ $phone == 1 ]]; then
     read -ra devices <<<"${DEVICES:-instinct2}"
-    phone_all=(instinct2 instinct2x instinct3solar45mm)
+    phone_all=(instinct2 instinct2x instinct3solar45mm instincte45mm)
     [[ ${devices[0]} == all ]] && devices=("${phone_all[@]}")
     ptmp=$(mktemp -d); trap 'rm -rf "$ptmp"' EXIT
     # manifest.xml with the other Instincts among its products, for this build only

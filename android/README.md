@@ -35,6 +35,7 @@ was inspired by it, but shares no code with it.
    | Instinct 2 / 2 Solar (the target) | `InstinctMap-phone-instinct2.prg` |
    | Instinct 2X Solar (test build) | `InstinctMap-phone-instinct2x.prg` |
    | Instinct 3 Solar 45 mm / 50 mm (test build) | `InstinctMap-phone-instinct3solar45mm.prg` |
+   | Instinct E 45 mm (test build) | `InstinctMap-phone-instincte45mm.prg` |
 
 3. Garmin Connect must be installed and paired with the watch: it carries the watch's requests to the app.
 4. In the app: upload a GPX (or share one to the app from another app), make it active, wait for the map
@@ -47,15 +48,15 @@ android/tools/setup-sdk.sh            # once: JDK 21, Android SDK, Gradle in ~/A
 android/build.sh                      # -> android/bin/InstinctMapCompanion.apk
 android/build.sh -i                   # ... and install it over USB debugging (adb)
 watch/build.sh -m -r                  # the watch app for it -> watch/bin/InstinctMap-phone-instinct2.prg
-DEVICES=all watch/build.sh -m -r      # + InstinctMap-phone-instinct2x.prg, -instinct3solar45mm.prg
+DEVICES=all watch/build.sh -m -r      # + InstinctMap-phone-instinct2x.prg, -instinct3solar45mm.prg, -instincte45mm.prg
 ```
 
 The release APK is signed with the Android debug key of the machine that built it (`~/.android/debug.keystore`):
 an update installs over the old app only with the same key; otherwise uninstall first.
 
-Watches: the Instinct 2 is the target. The same code also builds for the Instinct 2X Solar and the Instinct 3
-Solar (45 and 50 mm: one device file), all 176 x 176 px; these are test builds, run only in the simulator (the
-Map script against the app in the emulator, no errors). The Instinct 3 (Connect IQ 6) needs
+Watches: the Instinct 2 is the target. The same code also builds for the Instinct 2X Solar, the Instinct 3
+Solar (45 and 50 mm: one device file) and the Instinct E 45 mm, all 176 x 176 px; these are test builds, run only in the simulator (the
+Map script against the app in the emulator, no errors). The Instinct 3 and E (Connect IQ 6) need
 `Graphics.createBufferedBitmap()`, used where the watch has it (`TileCache.mc` `cutBitmap`); the Instinct 2
 still takes the constructor. The manifest of these builds is generated (`manifest.xml` stays Instinct 2 only).
 
@@ -102,5 +103,5 @@ watch/build.sh -m -a map              # the Garmin simulator then talks to the a
 
 Checked so far (December 2026): unit tests; parity with `tile-origin/server.py` on five routes (identical); the
 app in an Android 15 emulator (page, notification, a GPX opened with the app, the pre-load); and the Connect IQ
-simulator against the app in the emulator: the Map script on the Instinct 2, 2X and 3 Solar and a run around
+simulator against the app in the emulator: the Map script on the Instinct 2, 2X, 3 Solar and E 45 mm and a run around
 Lake Bled on the Instinct 2, every request answered (only Garmin Connect's own part is left out). Not checked: a real phone and watch.

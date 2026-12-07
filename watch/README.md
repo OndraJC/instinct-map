@@ -11,7 +11,7 @@ route-up map tiles come from the tile origin (`../tile-origin`), see [../docs/in
 In the simulator it can also use `../tile-origin/run.sh` on the same PC as its whole backend.
 
 Status: **early stage**, a prototype tested on one Instinct 2 with the cloud backend (walks and rides, December
-2026). The Android variant (`-m`) also has test builds for the Instinct 2X Solar and the Instinct 3 Solar 45/50 mm
+2026). The Android variant (`-m`) also has test builds for the Instinct 2X Solar, the Instinct 3 Solar 45/50 mm and the Instinct E 45 mm
 (`DEVICES=all`), run only in the simulator.
 
 ```bash
@@ -25,7 +25,7 @@ INSTINCT_API_BASE=https://map.example.com ./build.sh -c -s   # against your depl
 INSTINCT_API_BASE=https://map.example.com \
 CF_ACCESS_CLIENT_ID=... CF_ACCESS_CLIENT_SECRET=... ./build.sh -c -r   # the build for the watch
 ./build.sh -m -r                      # the build for the Android companion: bin/InstinctMap-phone-instinct2.prg
-DEVICES=all ./build.sh -m -r          # ... plus the Instinct 2X Solar and 3 Solar test builds
+DEVICES=all ./build.sh -m -r          # ... plus the Instinct 2X Solar, 3 Solar and E 45 mm test builds
 ```
 
 Copy `bin/InstinctMap.prg` (or the `-m` build's `bin/InstinctMap-phone-<device>.prg`) to `GARMIN/Apps` on the
