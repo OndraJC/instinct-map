@@ -2,7 +2,8 @@ package app.instinctmap.core
 
 /**
  * 1-bit rows as map-font strings (tile-origin/fontcode.py; the glyphs: watch/tools/mapfont.py).
- *   U+0100 + b  8 px literal, leftmost pixel = bit 7;  U+0200 + n  n white;  U+0300 + n  n black
+ *   U+0100 + b  8 px literal, leftmost pixel = bit 7;  U+0200 + i / U+0300 + i  a white / black run of the i-th
+ *   run length (runIndex: 8..16, then 24, 32, ... 128); U+0200 (8 white px) is also a blank row
  */
 object FontCode {
     private const val LITERAL = 0x100
@@ -10,6 +11,18 @@ object FontCode {
     private const val BLACK = 0x300
     private const val RUN_MAX = 128 // must match mapfont.py
     private const val MIN_RUN = 8
+    private const val RUN_STEP = 8
+    /** of the encoding (tile-origin/fontcode.py VERSION), in the tile cache's names: tiles for another font are not reused */
+    const val VERSION = 2
+
+    /** the longest run with a glyph of at most r px (r >= MIN_RUN): 8..16, then 24, 32, ... 128 (fontcode.run_glyph) */
+    fun runGlyph(r: Int): Int {
+        val m = minOf(r, RUN_MAX)
+        return if (m <= 2 * RUN_STEP) m else m - m % RUN_STEP
+    }
+
+    /** the number of run length g (a runGlyph): 8..16 -> 0..8, 24 -> 9, ... 128 -> 22 (fontcode.RUN_INDEX) */
+    fun runIndex(g: Int): Int = if (g <= 2 * RUN_STEP) g - MIN_RUN else g / RUN_STEP + 6
     const val CUT_N = 5 // watch/source/Config.mc CUT_N
 
     /** black[off until off + w], true = black. Trailing white is dropped; never "". */
@@ -23,7 +36,8 @@ object FontCode {
             var r = 1
             while (x + r < n && black[off + x + r] == c && r < RUN_MAX) r++
             if (r >= MIN_RUN) {
-                out.append(((if (c) BLACK else WHITE) + r).toChar())
+                r = runGlyph(r)
+                out.append(((if (c) BLACK else WHITE) + runIndex(r)).toChar())
                 x += r
                 continue
             }
@@ -32,7 +46,7 @@ object FontCode {
             out.append((LITERAL + b).toChar())
             x += 8
         }
-        if (out.isEmpty()) out.append((WHITE + 1).toChar())
+        if (out.isEmpty()) out.append(WHITE.toChar())
         return out.toString()
     }
 

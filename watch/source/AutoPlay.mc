@@ -31,13 +31,8 @@ var apQueue = [];
 (:autoplay)
 var apBtMs = AP_BT_MS; // "bt <ms>" changes it
 (:autoplay)
-var apStoreMs = 50; // a tile from Storage waits this long before it is made ("store <ms>"; on the watch reading and
-// drawing one takes about 0.3 s, and it waits for the screen updates in between)
-
-(:autoplay)
-function storeDelayMs() as Number {
-    return apStoreMs;
-}
+var storeDelayMs = 50; // a tile from Storage waits this long before it is made ("store <ms>"; on the watch reading
+// and drawing one takes about 0.3 s, and it waits for the screen updates in between)
 (:autoplay)
 var apDs = 0; // tenths of a second since the start (AutoPlay's ticks)
 
@@ -59,9 +54,9 @@ function apSendDue() as Void {
     }
 }
 
+// (a no-op global function costs nothing: the compiler drops it and its calls; one that returns a value stays)
 (:noautoplay)
-function dataOverride(v as Array) as Array {
-    return v;
+function dataOverride(v as Array) as Void {
 }
 
 (:noautoplay)
@@ -70,8 +65,7 @@ function hrOverride(s as String) as String {
 }
 
 (:noautoplay)
-function summaryOverride(s) {
-    return s;
+function summaryOverride(s) as Void {
 }
 
 (:autoplay)
@@ -87,7 +81,7 @@ var apTrace = false;
 
 // after "long": a long activity on the summary (the simulator records no distance)
 (:autoplay)
-function summaryOverride(s) {
+function summaryOverride(s) as Void {
     if (apShow) {
         s.seconds = 1985;
         s.metres = app().act == ACT_BIKE ? 11650.0 : 7024.0;
@@ -97,21 +91,22 @@ function summaryOverride(s) {
         s.metres = 12345.0;
         s.avgHr = 188;
     }
-    return s;
 }
 
 // the values of the reference screenshot of the data page; after "long": the widest likely values
 (:autoplay)
-function dataOverride(v as Array) as Array {
+function dataOverride(v as Array) as Void {
     var run = app().act == ACT_RUN;
     var bike = app().act == ACT_BIKE;
+    var w = ["0.00", run ? "5:23" : (bike ? "24.6" : "15:17"), "0:14"];
     if (apShow) {
-        return [bike ? "5.71" : "3.18", bike ? "21.6" : "4:41", "16:07"];
+        w = [bike ? "5.71" : "3.18", bike ? "21.6" : "4:41", "16:07"];
+    } else if (apLong) {
+        w = ["123.45", run ? "10:00" : (bike ? "88.8" : "23:59"), "1:23:45"];
     }
-    if (apLong) {
-        return ["123.45", run ? "10:00" : (bike ? "88.8" : "23:59"), "1:23:45"];
+    for (var i = 0; i < 3; i++) {
+        v[i] = w[i];
     }
-    return ["0.00", run ? "5:23" : (bike ? "24.6" : "15:17"), "0:14"];
 }
 
 // the heart rate in the sub-window (map and data page alike)
@@ -447,7 +442,7 @@ class AutoPlay {
                     _turnFrame = a.tiles._frame;
                 }
                 _lastRot = a.rot;
-            } else if (_turnAt >= 0 && a.tiles._frame > _turnFrame + 1 && a.view.lastMissing == 0) {
+            } else if (_turnAt >= 0 && a.tiles._frame > _turnFrame + 1 && apMissing == 0) {
                 System.println("AP TURNLAT " + (apDs - _turnAt));
                 _turns.add(apDs - _turnAt);
                 _turnAt = -1;
@@ -464,8 +459,8 @@ class AutoPlay {
         var d = a.delegate;
         if (apTrace && a.demo != null) {
             System.println("AP TR " + a.demo._i + " " + a.demo._t + " " + a._seg + " " + a.rot + " " + a.turned +
-                " " + a.tiles.count() + " " + a.tiles.loading() + " " + System.getSystemStats().freeMemory + " e" + a.tiles.errors +
-                " m" + a.view.lastMissing + " pf" + a.tiles.pf.count() + " w" + a.tiles.pf.stores + " l" + a.tiles.loadsPf);
+                " " + a.tiles.count() + " " + a.tiles.loading() + " " + System.getSystemStats().freeMemory + " e" + apErrors +
+                " m" + apMissing + " pf" + a.tiles.pf.count() + " w" + apStores + " l" + apLoadsPf);
         }
         while (_i < SCRIPT.size() && SCRIPT[_i][0] <= _t) {
             var s = SCRIPT[_i][1];
@@ -527,7 +522,7 @@ class AutoPlay {
             } else if (s.find("bt ") == 0) {
                 apBtMs = s.substring(3, s.length()).toNumber();
             } else if (s.find("store ") == 0) {
-                apStoreMs = s.substring(6, s.length()).toNumber();
+                storeDelayMs = s.substring(6, s.length()).toNumber();
             } else if (s.find("speed ") == 0) {
                 if (a.demo != null) {
                     a.demo.speed = s.substring(6, s.length()).toFloat();
@@ -560,15 +555,15 @@ class AutoPlay {
                 d.onNextPage();
             } else if (s.find("pause-") == 0) {
                 var id = s.equals("pause-save") ? :save : (s.equals("pause-discard") ? :discard : :resume);
-                new PauseMenuDelegate(a.view).onSelect(new WatchUi.MenuItem("x", null, id, null));
+                new MenuDelegate().onSelect(new WatchUi.MenuItem("x", null, id, null));
             } else if (s.equals("discard-yes")) {
-                new DiscardMenuDelegate(a.view).onSelect(new WatchUi.MenuItem("x", null, :yes, null));
+                new MenuDelegate().onSelect(new WatchUi.MenuItem("x", null, :yes, null));
             } else if (s.equals("menu-pan")) {
                 a.view.enterPan();
             } else if (s.equals("mem")) {
                 var st = System.getSystemStats();
                 System.println("AP MEM used " + st.usedMemory + " free " + st.freeMemory + " total " + st.totalMemory +
-                    " tiles " + a.tiles.count() + " errors " + a.tiles.errors + " route " + a.route.size());
+                    " tiles " + a.tiles.count() + " errors " + apErrors + " route " + a.route.size());
             } else if (s.equals("near")) {
                 // the demo from the route point nearest the hairpins above Bohinj (point 66 of the 16-step route)
                 var best = 0;
@@ -597,8 +592,8 @@ class AutoPlay {
                 }
                 System.println("AP STATS turns " + _turns.size() + " avg " + (_turns.size() > 0 ? sum * 10 / _turns.size() / 100.0 : 0) +
                     " s max " + mx / 10.0 + " s; free min " + _minFree + "; steps " + AP_STEPS + " pf " + AP_PF +
-                    " bt " + AP_BT_MS + "; stored " + a.tiles.pf.count() + " written " + a.tiles.pf.stores +
-                    " loaded " + a.tiles.loadsPf);
+                    " bt " + AP_BT_MS + "; stored " + a.tiles.pf.count() + " written " + apStores +
+                    " loaded " + apLoadsPf);
             } else if (s.equals("done")) {
                 _timer.stop();
                 System.println("AP DONE");

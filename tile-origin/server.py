@@ -168,7 +168,7 @@ def tile_json(z, x, y, r=0, n=1):
     r of n: a route-up tile (rotation.py)."""
     r, n = rotation.reduce(r, n) if r else (0, 1)
     rot = f"-rot{n}.{r}" if r else ""
-    path = CACHE / "out" / f"{SRC_NAME}-{METHOD}-{TILE}{rot}" / str(z) / str(x) / f"{y}.json"
+    path = CACHE / "out" / f"{SRC_NAME}-{METHOD}-{TILE}-f{fontcode.VERSION}{rot}" / str(z) / str(x) / f"{y}.json"
     if path.exists():
         return path.read_bytes()
     black = bw_tile_rot(z, x, y, r, n) if r else bw_tile(z, x, y)

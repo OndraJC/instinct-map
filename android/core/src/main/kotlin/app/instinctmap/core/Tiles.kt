@@ -160,7 +160,7 @@ class Tiles(
 
     private fun outFile(z: Int, x: Int, y: Int, r: Int, n: Int): File {
         val rot = if (r != 0) "-rot$n.$r" else ""
-        return File(dir, "out/$SOURCE-$METHOD-$TILE$rot/$z/$x/$y.txt")
+        return File(dir, "out/$SOURCE-$METHOD-$TILE-f${FontCode.VERSION}$rot/$z/$x/$y.txt")
     }
 
     /** already converted (on disk) */

@@ -36,7 +36,6 @@ class Prefetch {
     var _full as Boolean = false; // Storage full: nothing more until a tile is deleted
     var _pumping as Boolean = false;
     var _last = null; // addScreen: the last screen's [r, tx0, ty0, tx1, ty1]
-    var stores as Number = 0; // tiles written (autoplay statistics)
 
     function initialize(cache) {
         _cache = cache;
@@ -106,6 +105,8 @@ class Prefetch {
         var seen = {};
         var route = app().route;
         var n = route.size();
+        var xs = route.xs;
+        var ys = route.ys;
         var step = (PF_STEP << (WORLD_Z - z)).toFloat();
         var t = app().segT(seg, p[0], p[1]);
         var samples = 0;
@@ -118,10 +119,10 @@ class Prefetch {
         var c = 1.0;
         var s = 0.0;
         for (var i = seg; i + 1 < n && samples < PF_SAMPLES && _want.size() < 3 * pfTiles; i++) {
-            var ax = route.xs[i].toFloat();
-            var ay = route.ys[i].toFloat();
-            var dx = route.xs[i + 1] - ax;
-            var dy = route.ys[i + 1] - ay;
+            var ax = xs[i].toFloat();
+            var ay = ys[i].toFloat();
+            var dx = xs[i + 1] - ax;
+            var dy = ys[i + 1] - ay;
             var len = Math.sqrt(dx * dx + dy * dy);
             while (rp != null && pk + 1 < rp.size() && rp[pk] <= i) {
                 r = rp[pk + 1];
@@ -154,24 +155,26 @@ class Prefetch {
         var fv = (y.toDouble() * c - x.toDouble() * s) * k;
         var left = Math.floor(fu).toNumber() - CENTER;
         var top = Math.floor(fv).toNumber() - ROUTE_UP_Y;
-        var b = [r, pfFloorDiv(left), pfFloorDiv(top), pfFloorDiv(left + SCREEN - 1), pfFloorDiv(top + SCREEN - 1)];
+        var b = [r, tileFloor(left), tileFloor(top), tileFloor(left + SCREEN - 1), tileFloor(top + SCREEN - 1)];
         var l = _last;
         if (l != null && l[0] == b[0] && l[1] == b[1] && l[2] == b[2] && l[3] == b[3] && l[4] == b[4]) {
             return; // the same tiles as the point before
         }
         _last = b;
         var same = l != null && l[0] == r; // the point before was on this rotation: its tiles are done
+        var want = _want;
+        var cache = _cache;
         for (var ty = b[2]; ty <= b[4]; ty++) {
             for (var tx = b[1]; tx <= b[3]; tx++) {
                 if (same && tx >= l[1] && tx <= l[3] && ty >= l[2] && ty <= l[4]) {
                     continue; // no key string built for it (the watchdog counts every instruction)
                 }
-                var key = _cache.key(z, tx, ty, r);
-                if (seen[key] == null && _cache._bmps[key] == null && _want.size() < 3 * pfTiles) {
+                var key = cache.key(z, tx, ty, r);
+                if (seen[key] == null && cache._bmps[key] == null && want.size() < 3 * pfTiles) {
                     seen[key] = true;
-                    _want.add(tx);
-                    _want.add(ty);
-                    _want.add(r);
+                    want.add(tx);
+                    want.add(ty);
+                    want.add(r);
                 }
             }
         }
@@ -197,9 +200,10 @@ class Prefetch {
             return -1;
         }
         var now = System.getTimer();
+        var c = _cache;
         for (var i = 0; i < _want.size() / 3; i++) {
             var k = wantKey(i);
-            if (_stored[k] == null && _pending[k] == null && _cache._bmps[k] == null && _cache._pending[k] == null) {
+            if (_stored[k] == null && _pending[k] == null && c._bmps[k] == null && c._pending[k] == null) {
                 var retry = _failed[k];
                 if (retry == null || now - retry >= 0) {
                     return i;
@@ -225,21 +229,17 @@ class Prefetch {
             var k = wantKey(i);
             _pending[k] = true;
             c._inFlight++;
-            var q = {"z" => _wantZ, "x" => _want[3 * i], "y" => _want[3 * i + 1], "f" => "c"};
-            if (_want[3 * i + 2] != 0) {
-                q["r"] = _want[3 * i + 2];
-                q["rn"] = _wantRn;
-            }
-            tileRequest(q, new PrefetchRequest(self, k, _wantZ).method(:onResponse));
+            requestTile(self, k, _wantZ, _want[3 * i], _want[3 * i + 1], _want[3 * i + 2], _wantRn, _wantZ);
         }
         _pumping = false;
     }
 
-    function done(k as String, z as Number, code as Number, data) as Void {
+    // z: the zoom of the tile (TileRequest's extra)
+    function done(k as String, code as Number, data, z) as Void {
         _pending.remove(k);
         _cache._inFlight--;
-        var cut = data instanceof Dictionary ? data["t"] : null;
-        if (code == 200 && cut instanceof Array && cut.size() == CUT_N) {
+        var cut = code == 200 ? cutOf(data) : null;
+        if (cut != null) {
             data = null;
             // writing to Storage needs app memory of its own, more for a bigger tile (out of memory cannot be
             // caught): room first, else not kept and asked for again only a minute later
@@ -268,7 +268,7 @@ class Prefetch {
                     ks = null;
                     Application.Storage.setValue("p" + k, cut);
                     _stored[k] = z;
-                    stores++;
+                    debugStored();
                 } catch (e instanceof Lang.StorageFullException) {
                     _full = true;
                     pfFull(k);
@@ -317,23 +317,7 @@ class Prefetch {
     }
 }
 
-class PrefetchRequest {
-    var _p;
-    var _k;
-    var _z;
-
-    function initialize(p, k as String, z as Number) {
-        _p = p;
-        _k = k;
-        _z = z;
-    }
-
-    function onResponse(code as Number, data) as Void {
-        _p.done(_k, _z, code, data);
-    }
-}
-
-function pfFloorDiv(a as Number) as Number {
+function tileFloor(a as Number) as Number {
     return a >= 0 ? a / TILE : -((TILE - 1 - a) / TILE);
 }
 

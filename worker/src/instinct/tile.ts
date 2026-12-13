@@ -5,7 +5,7 @@
 // plan allows 10 ms of CPU per request), the source PNG coming from Cloudflare's cache.
 
 import { lines } from './convert';
-import { cutRows, tileJson } from './fontcode';
+import { FONT_VERSION, cutRows, tileJson } from './fontcode';
 import { decodePng } from './png';
 import { reduceRotation } from './rotation';
 
@@ -13,7 +13,7 @@ export const TILE = 128; // must match TILE in ../watch/source/Config.mc
 export const ZOOM_MAX = 17; // OpenTopoMap
 const SOURCE = (z: number, x: number, y: number) => `https://tile.opentopomap.org/${z}/${x}/${y}.png`;
 const UA = 'instinct-map/0.1';
-const CACHE_PREFIX = 'https://i2-tiles.internal/otm-lines/128';
+const CACHE_PREFIX = `https://i2-tiles.internal/otm-lines/128-f${FONT_VERSION}`;
 
 const ORIGIN_TIMEOUT_MS = 2500;
 // a rotated tile only the origin makes: worth waiting longer (a new one with slow sources takes several seconds)

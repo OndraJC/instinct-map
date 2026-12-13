@@ -80,12 +80,12 @@ class InstinctMapApp extends Application.AppBase {
     function getInitialView() {
         var last = Application.Storage.getValue("act");
         var m = new WatchUi.Menu2({:title => "Mode", :focus => last instanceof Number ? last : ACT_RUN});
-        m.addItem(new WatchUi.MenuItem("Run", null, ACT_RUN, null));
-        m.addItem(new WatchUi.MenuItem("Walk", null, ACT_WALK, null));
-        m.addItem(new WatchUi.MenuItem("Bike", null, ACT_BIKE, null));
-        m.addItem(new WatchUi.MenuItem("Map", null, ACT_MAP, null));
+        addMenuItem(m, "Run", null, ACT_RUN);
+        addMenuItem(m, "Walk", null, ACT_WALK);
+        addMenuItem(m, "Bike", null, ACT_BIKE);
+        addMenuItem(m, "Map", null, ACT_MAP);
         startAutoPlay();
-        return [m, new ModeMenuDelegate()];
+        return [m, new MenuDelegate()];
     }
 
     // from the mode menu at start
@@ -154,10 +154,12 @@ class InstinctMapApp extends Application.AppBase {
 
     // how far along segment i (0..1) x, y projects
     function segT(i as Number, x as Number, y as Number) as Float {
-        var ax = (x - route.xs[i]).toFloat();
-        var ay = (y - route.ys[i]).toFloat();
-        var dx = (route.xs[i + 1] - route.xs[i]).toFloat();
-        var dy = (route.ys[i + 1] - route.ys[i]).toFloat();
+        var xs = route.xs;
+        var ys = route.ys;
+        var ax = (x - xs[i]).toFloat();
+        var ay = (y - ys[i]).toFloat();
+        var dx = (xs[i + 1] - xs[i]).toFloat();
+        var dy = (ys[i + 1] - ys[i]).toFloat();
         var l = dx * dx + dy * dy;
         var t = l > 0 ? (ax * dx + ay * dy) / l : 0.0;
         return t < 0 ? 0.0 : (t > 1 ? 1.0 : t);
@@ -186,8 +188,10 @@ class InstinctMapApp extends Application.AppBase {
     // (HeadingFilter's course), else the nearest. far > 0: segments with both ends more than far px beyond one side
     // are skipped unmeasured (the whole route of hundreds of points is searched once a second while off it).
     function searchSegments(x as Number, y as Number, i0 as Number, i1 as Number, tie as Float, far as Number) as Array {
+        var xs = route.xs;
+        var ys = route.ys;
         i0 = i0 < 0 ? 0 : i0;
-        i1 = i1 > route.xs.size() - 2 ? route.xs.size() - 2 : i1;
+        i1 = i1 > xs.size() - 2 ? xs.size() - 2 : i1;
         var best = -1;
         var bestD = 0.0;
         var cand = []; // i, d of the segments within tie of the nearest so far (the second pass looks only at them:
@@ -217,7 +221,7 @@ class InstinctMapApp extends Application.AppBase {
                 // ...and not behind the last match before one that is: the heading lags a turn back by a second or two
                 var better = way < 0 || ((i >= _seg) == (way >= _seg) ? d < wayD : i >= _seg);
                 if (d <= bestD + tie && better &&
-                        (route.xs[i + 1] - route.xs[i]) * hx + (route.ys[i + 1] - route.ys[i]) * hy > 0) {
+                        (xs[i + 1] - xs[i]) * hx + (ys[i + 1] - ys[i]) * hy > 0) {
                     way = i;
                     wayD = d;
                 }
@@ -231,18 +235,22 @@ class InstinctMapApp extends Application.AppBase {
 
     // both ends of segment i more than far px beyond one side of x, y: cheap, no distance measured
     function farOff(i as Number, x as Number, y as Number, far as Number) as Boolean {
-        var ax = route.xs[i] - x;
-        var bx = route.xs[i + 1] - x;
-        var ay = route.ys[i] - y;
-        var by = route.ys[i + 1] - y;
+        var xs = route.xs;
+        var ys = route.ys;
+        var ax = xs[i] - x;
+        var bx = xs[i + 1] - x;
+        var ay = ys[i] - y;
+        var by = ys[i + 1] - y;
         return (ax > far && bx > far) || (ax < -far && bx < -far) || (ay > far && by > far) || (ay < -far && by < -far);
     }
 
     // distance of x, y from route segment i, world px
     function segDist(i as Number, x as Number, y as Number) as Float {
         var t = segT(i, x, y);
-        var ex = (route.xs[i] - x).toFloat() + t * (route.xs[i + 1] - route.xs[i]).toFloat();
-        var ey = (route.ys[i] - y).toFloat() + t * (route.ys[i + 1] - route.ys[i]).toFloat();
+        var xs = route.xs;
+        var ys = route.ys;
+        var ex = (xs[i] - x).toFloat() + t * (xs[i + 1] - xs[i]).toFloat();
+        var ey = (ys[i] - y).toFloat() + t * (ys[i + 1] - ys[i]).toFloat();
         return Math.sqrt(ex * ex + ey * ey).toFloat();
     }
 

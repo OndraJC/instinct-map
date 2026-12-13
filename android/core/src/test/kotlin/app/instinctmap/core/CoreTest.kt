@@ -8,11 +8,15 @@ import org.junit.Test
 class CoreTest {
     @Test fun fontRow() {
         val row = BooleanArray(128)
-        for (i in 0 until 20) row[i] = true // a run of 20 black
-        row[30] = true // a literal
+        for (i in 0 until 20) row[i] = true // 20 black: no glyph for that run, 16 and the rest in a literal
+        row[30] = true
         val s = FontCode.encodeRow(row, 0, 128)
-        assertEquals(listOf(0x300 + 20, 0x200 + 10, 0x100 + 0x80), s.map { it.code })
-        assertEquals("ȁ", FontCode.encodeRow(BooleanArray(128), 0, 128)) // all white: one glyph, never ""
+        assertEquals(listOf(0x300 + 8, 0x100 + 0xf0, 0x100 + 0x02), s.map { it.code }) // 16 px is run 8
+        val runs = (8..128).map { FontCode.runGlyph(it) }.distinct() // the font's runs: 8..16, then 24, 32, ... 128
+        assertEquals(listOf(8, 9, 10, 11, 12, 13, 14, 15, 16) + (24..128 step 8), runs)
+        assertEquals(runs.indices.toList(), runs.map { FontCode.runIndex(it) }) // numbered without gaps
+        for (n in 8..128) assertTrue(n - FontCode.runGlyph(n) < 8) // the rest fits in a literal
+        assertEquals("Ȁ", FontCode.encodeRow(BooleanArray(128), 0, 128)) // all white: one glyph, never ""
     }
 
     @Test fun cut() {

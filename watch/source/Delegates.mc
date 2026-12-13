@@ -1,17 +1,6 @@
 import Toybox.Lang;
 import Toybox.WatchUi;
 
-// The mode menu at start: Run, Walk or Map. BACK leaves the app.
-class ModeMenuDelegate extends WatchUi.Menu2InputDelegate {
-    function initialize() {
-        Menu2InputDelegate.initialize();
-    }
-
-    function onSelect(item) {
-        app().begin(item.getId());
-    }
-}
-
 // Buttons, as on Garmin's own activities:
 //   START   Run/Walk: start the activity / stop it (pause menu)
 //           in pan mode: next mode (Run/Walk: zoom, pan <>, pan ^v; Map adds "map only")
@@ -96,113 +85,93 @@ class MainDelegate extends WatchUi.BehaviorDelegate {
         var a = app();
         var m = new WatchUi.Menu2({:title => "Map"});
         if (a.act != ACT_MAP) {
-            m.addItem(new WatchUi.MenuItem("Pan / Zoom", null, :pan, null)); // Map mode is always in it
+            addMenuItem(m, "Pan / Zoom", null, :pan); // Map mode is always in it
         } else {
-            m.addItem(new WatchUi.MenuItem("Route", a.showRoute ? "shown" : "hidden", :showRoute, null));
-            m.addItem(new WatchUi.MenuItem("Position arrow", a.showArrow ? "shown" : "hidden", :showArrow, null));
+            addMenuItem(m, "Route", a.showRoute ? "shown" : "hidden", :showRoute);
+            addMenuItem(m, "Position arrow", a.showArrow ? "shown" : "hidden", :showArrow);
         }
-        m.addItem(new WatchUi.MenuItem("Rotate map", a.rotate ? "on" : "off (north up)", :rotate, null));
-        m.addItem(new WatchUi.MenuItem("Check route", a.route.size() > 0 ? a.route.name : "no route", :route, null));
+        addMenuItem(m, "Rotate map", a.rotate ? "on" : "off (north up)", :rotate);
+        addMenuItem(m, "Check route", a.route.size() > 0 ? a.route.name : "no route", :route);
         addDebugItems(m);
-        WatchUi.pushView(m, new MainMenuDelegate(view), WatchUi.SLIDE_UP);
+        WatchUi.pushView(m, new MenuDelegate(), WatchUi.SLIDE_UP);
         return true;
     }
 
     function pushPauseMenu() as Void {
         var m = new WatchUi.Menu2({:title => "Paused"});
-        m.addItem(new WatchUi.MenuItem("Resume", null, :resume, null));
-        m.addItem(new WatchUi.MenuItem("Save", null, :save, null));
-        m.addItem(new WatchUi.MenuItem("Discard", null, :discard, null));
-        WatchUi.pushView(m, new PauseMenuDelegate(view), WatchUi.SLIDE_UP);
+        addMenuItem(m, "Resume", null, :resume);
+        addMenuItem(m, "Save", null, :save);
+        addMenuItem(m, "Discard", null, :discard);
+        WatchUi.pushView(m, new MenuDelegate(), WatchUi.SLIDE_UP);
     }
 }
 
-class MainMenuDelegate extends WatchUi.Menu2InputDelegate {
-    var view;
-
-    function initialize(v) {
+// All the app's menus: the mode at start (Run, Walk, Bike or Map; BACK leaves the app), the map menu, the pause
+// menu and Discard?. One delegate for them all (each class costs memory); the items' ids tell them apart.
+class MenuDelegate extends WatchUi.Menu2InputDelegate {
+    function initialize() {
         Menu2InputDelegate.initialize();
-        view = v;
     }
 
     function onSelect(item) {
         var id = item.getId();
-        if (id == :pan) {
+        var a = app();
+        var view = a.view;
+        var rec = a.recorder;
+        if (id instanceof Number) {
+            a.begin(id); // the mode menu: ACT_*
+        } else if (id == :pan) {
             WatchUi.popView(WatchUi.SLIDE_DOWN);
             view.enterPan();
         } else if (id == :showRoute) {
-            app().toggleRoute();
-            item.setSubLabel(app().showRoute ? "shown" : "hidden");
+            a.toggleRoute();
+            item.setSubLabel(a.showRoute ? "shown" : "hidden");
             WatchUi.requestUpdate();
         } else if (id == :showArrow) {
-            app().toggleArrow();
-            item.setSubLabel(app().showArrow ? "shown" : "hidden");
+            a.toggleArrow();
+            item.setSubLabel(a.showArrow ? "shown" : "hidden");
             WatchUi.requestUpdate();
         } else if (id == :rotate) {
-            app().toggleRotate();
-            item.setSubLabel(app().rotate ? "on" : "off (north up)");
+            a.toggleRotate();
+            item.setSubLabel(a.rotate ? "on" : "off (north up)");
             WatchUi.requestUpdate();
         } else if (id == :route) {
-            app().route.check();
+            a.route.check();
             WatchUi.popView(WatchUi.SLIDE_DOWN);
             view.toast("Checking route");
+        } else if (id == :resume) {
+            rec.start();
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            view.toast("Resumed");
+        } else if (id == :save) {
+            var summary = new SummaryView(); // read before the session is gone
+            var ok = rec.save();
+            a.track.clear();
+            WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+            if (ok) {
+                WatchUi.pushView(summary, new SummaryDelegate(), WatchUi.SLIDE_UP);
+            } else {
+                view.toast("Not saved");
+            }
+        } else if (id == :discard) {
+            var m = new WatchUi.Menu2({:title => "Discard?"});
+            addMenuItem(m, "No", null, :no);
+            addMenuItem(m, "Discard", null, :yes);
+            WatchUi.pushView(m, new MenuDelegate(), WatchUi.SLIDE_LEFT);
+        } else if (id == :yes) {
+            rec.discard();
+            a.track.clear();
+            WatchUi.popView(WatchUi.SLIDE_IMMEDIATE); // this menu
+            WatchUi.popView(WatchUi.SLIDE_DOWN); // the pause menu
+            view.toast("Discarded");
+        } else if (id == :no) {
+            WatchUi.popView(WatchUi.SLIDE_RIGHT);
         } else {
             onDebugItem(id, item);
         }
     }
 }
 
-class PauseMenuDelegate extends WatchUi.Menu2InputDelegate {
-    var view;
-
-    function initialize(v) {
-        Menu2InputDelegate.initialize();
-        view = v;
-    }
-
-    function onSelect(item) {
-        var id = item.getId();
-        var rec = app().recorder;
-        if (id == :resume) {
-            rec.start();
-            WatchUi.popView(WatchUi.SLIDE_DOWN);
-            view.toast("Resumed");
-        } else if (id == :save) {
-            var summary = new Summary(); // read before the session is gone
-            var ok = rec.save();
-            app().track.clear();
-            WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
-            if (ok) {
-                WatchUi.pushView(new SummaryView(summary), new SummaryDelegate(), WatchUi.SLIDE_UP);
-            } else {
-                view.toast("Not saved");
-            }
-        } else if (id == :discard) {
-            var m = new WatchUi.Menu2({:title => "Discard?"});
-            m.addItem(new WatchUi.MenuItem("No", null, :no, null));
-            m.addItem(new WatchUi.MenuItem("Discard", null, :yes, null));
-            WatchUi.pushView(m, new DiscardMenuDelegate(view), WatchUi.SLIDE_LEFT);
-        }
-    }
-}
-
-class DiscardMenuDelegate extends WatchUi.Menu2InputDelegate {
-    var view;
-
-    function initialize(v) {
-        Menu2InputDelegate.initialize();
-        view = v;
-    }
-
-    function onSelect(item) {
-        if (item.getId() == :yes) {
-            app().recorder.discard();
-            app().track.clear();
-            WatchUi.popView(WatchUi.SLIDE_IMMEDIATE); // this menu
-            WatchUi.popView(WatchUi.SLIDE_DOWN); // the pause menu
-            view.toast("Discarded");
-        } else {
-            WatchUi.popView(WatchUi.SLIDE_RIGHT);
-        }
-    }
+function addMenuItem(m, label as String, sub, id) as Void {
+    m.addItem(new WatchUi.MenuItem(label, sub, id, null));
 }

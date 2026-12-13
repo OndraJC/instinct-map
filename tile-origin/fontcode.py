@@ -2,15 +2,32 @@
 
 The watch draws a tile with one Dc.drawText() per row into a 1-bit BufferedBitmap; the font is the decoder:
 
-    U+0100 + b   8 px literal, leftmost pixel = bit 7
-    U+0200 + n   n white pixels (advance only)
-    U+0300 + n   n black pixels
+    U+0100 + b   8 px literal, leftmost pixel = bit 7 (b = 1..254: 0 and 255 are always runs)
+    U+0200 + i   a white run of RUNS[i] pixels (advance only; U+0200, 8 px, is also a blank row)
+    U+0300 + i   a black run of RUNS[i] pixels
+
+RUNS: 8..16 px, then 24, 32, ... 128 (run_glyph), numbered without gaps. The loaded font costs the watch ~7.6 bytes
+of memory a glyph and ~13 bytes for each stretch of consecutive code points: these 300 glyphs in 3 stretches take
+2.5 KB, the earlier 512 (U+0200 + n: every run 1..128) took 4.1 KB, for tiles ~4% longer (2,813 cached tiles,
+13 December 2026).
 """
 LITERAL = 0x100
 WHITE = 0x200
 BLACK = 0x300
 RUN_MAX = 128  # must match mapfont.py
 MIN_RUN = 8  # a shorter run costs more glyphs than literals
+RUN_STEP = 8  # runs longer than 2 * RUN_STEP only in multiples of it
+VERSION = 2  # of the encoding, in the names of tile caches: tiles encoded for another font are not reused
+
+
+def run_glyph(r):
+    """the longest run with a glyph of at most r pixels (r >= MIN_RUN)"""
+    r = min(r, RUN_MAX)
+    return r if r <= 2 * RUN_STEP else r - r % RUN_STEP
+
+
+RUNS = [n for n in range(MIN_RUN, RUN_MAX + 1) if run_glyph(n) == n]  # the run glyphs' lengths, i = 0..22
+RUN_INDEX = {n: i for i, n in enumerate(RUNS)}
 
 
 def encode_row(row):
@@ -26,7 +43,8 @@ def encode_row(row):
         while x + r < n and row[x + r] == c and r < RUN_MAX:
             r += 1
         if r >= MIN_RUN:
-            out.append(chr((BLACK if c else WHITE) + r))
+            r = run_glyph(r)
+            out.append(chr((BLACK if c else WHITE) + RUN_INDEX[r]))
             x += r
             continue
         b = 0
@@ -36,7 +54,7 @@ def encode_row(row):
         out.append(chr(LITERAL + b))
         x += 8
     # an empty string would not be drawn at all; keep every row non-empty
-    return "".join(out) or chr(WHITE + 1)
+    return "".join(out) or chr(WHITE)
 
 
 CUT_N = 5  # watch/source/Config.mc CUT_N: a line break of the map font moves 5 px down on the watch

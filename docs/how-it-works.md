@@ -52,13 +52,19 @@ hard:
 - **The text renderer is fast native code.** `drawText()` with a custom bitmap font draws thousands of glyphs
   in one call.
 
-So the **font is the decoder**. `watch/tools/mapfont.py` generates a map font of 512 glyphs, each 1 px tall:
+So the **font is the decoder**. `watch/tools/mapfont.py` generates a map font of 300 glyphs, each 1 px tall:
 
 | Code point | Glyph |
 |---|---|
-| U+0100 + b | 8 pixels, the bits of b (bit 7 = leftmost) |
-| U+0200 + n | n white pixels (the glyph has no ink, only an advance) |
-| U+0300 + n | n black pixels |
+| U+0100 + b | 8 pixels, the bits of b (bit 7 = leftmost), b = 1..254 |
+| U+0200 + i | a white run of the i-th run length (the glyph has no ink, only an advance) |
+| U+0300 + i | a black run of the i-th run length |
+
+The run lengths are 8..16 px, then 24, 32, … 128 (i = 0..22). A longer run is sent as the longest of them that
+fits, and what is left under 8 px starts the next literal. The font sits in the watch app's memory: each glyph
+costs ~7.6 B and each stretch of consecutive code points ~13 B, so the runs are numbered without gaps. With these
+23 run lengths it takes 2,472 B; an earlier version with every run 1..128 (512 glyphs) took 4,112 B, for tiles
+only ~4% shorter.
 
 The server writes each pixel row of a tile as a string of these characters (`fontcode.py` / `fontcode.ts`).
 Maps are mostly white, so runs make rows short: a 128 px tile is about 1.8 KB of JSON. The watch draws the
@@ -70,7 +76,7 @@ Font compiler quirks found along the way:
 - A glyph without ink must be 0 × 0.
 - `lineHeight` must be at least 2.
 - The glyph row lands 1 px below `y` (`ROW_DY = -1`).
-- An empty string is not drawn, so a blank row is sent as one white pixel.
+- An empty string is not drawn, so a blank row is sent as one white run (U+0200, 8 px).
 - The `Dc` that draws must use `setColor(BLACK, TRANSPARENT)`. With an opaque background each text line's box is
   filled, painting over neighbouring rows.
 

@@ -7,7 +7,7 @@ import Toybox.WatchUi;
 
 (:debug)
 function addDebugItems(m) as Void {
-    m.addItem(new WatchUi.MenuItem("Demo walk", app().demo != null ? "on" : "off", :demo, null));
+    addMenuItem(m, "Demo walk", app().demo != null ? "on" : "off", :demo);
 }
 
 (:debug)

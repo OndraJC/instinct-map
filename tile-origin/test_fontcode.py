@@ -6,6 +6,9 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fontcode as fc  # noqa: E402
 
+FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "watch", "resources", "fonts", "mapfont.fnt")
+GLYPHS = {int(line.split()[1][3:]) for line in open(FONT) if line.startswith("char ")}
+
 
 def draw(s, width):
     """What drawText() with the map font paints: True = black."""
@@ -13,13 +16,14 @@ def draw(s, width):
     x = 0
     for ch in s:
         c = ord(ch)
-        if fc.BLACK < c <= fc.BLACK + fc.RUN_MAX:
-            for i in range(c - fc.BLACK):
+        assert c in GLYPHS, f"U+{c:04X} is not in the map font (watch/tools/mapfont.py)"
+        if c >= fc.BLACK:
+            for i in range(fc.RUNS[c - fc.BLACK]):
                 if x + i < width:
                     out[x + i] = True
-            x += c - fc.BLACK
-        elif fc.WHITE < c <= fc.WHITE + fc.RUN_MAX:
-            x += c - fc.WHITE
+            x += fc.RUNS[c - fc.BLACK]
+        elif c >= fc.WHITE:
+            x += fc.RUNS[c - fc.WHITE]
         elif fc.LITERAL <= c < fc.LITERAL + 256:
             for i in range(8):
                 if (c - fc.LITERAL) & (0x80 >> i) and x + i < width:

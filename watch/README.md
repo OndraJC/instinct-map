@@ -89,11 +89,13 @@ its pixel rows as strings, concatenated, written in a custom **map font** (`tool
 
 | Code point | Glyph |
 |---|---|
-| U+0100 + b | 8 px literal (bit 7 = leftmost) |
-| U+0200 + n | n white pixels (advance only) |
-| U+0300 + n | n black pixels |
+| U+0100 + b | 8 px literal (bit 7 = leftmost), b = 1..254 |
+| U+0200 + i | a white run of the i-th run length (advance only); U+0200 (8 px) is also a blank row |
+| U+0300 + i | a black run of the i-th run length |
 
-Mostly-white map rows compress well (runs), and the native text renderer does all the work.
+Run lengths 8..16, then 24, 32, … 128 (i = 0..22, `run_glyph` in `../tile-origin/fontcode.py`); a longer run is sent
+as the longest of them that fits, and what is left under 8 px starts the next literal. Mostly-white map rows
+compress well (runs), and the native text renderer does all the work.
 
 The app asks for the **cut format** (`f=c`): `{"t": [5 strings]}`, string c holding rows c, c + 5, c + 10, …
 joined with `"\n"`. A line break of the map font moves 5 px down, so string c drawn at y = c − 1 puts its rows in
@@ -106,7 +108,10 @@ Measured in the simulator (instinct2, Connect IQ 3.4.2):
 - Pixel-exact: a 176×176 test screen drawn this way matched the source 26,942 / 26,942 pixels.
 - 176×176 screen: 5.6 KB JSON, 4,480 B in memory, drawn in 3 ms. A 128 px tile: ~1.8 KB JSON (OpenTopoMap,
   `lines`), ~2.1 KB in memory.
-- The font: 512 glyphs, ~4.3 KB of app memory once loaded.
+- The font: 300 glyphs, 2,472 B of app memory once loaded: ~7.6 B a glyph and ~13 B for each stretch of
+  consecutive code points (hence runs numbered, not U+0200 + length). Until 13 December 2026 it had every run
+  1..128 (512 glyphs, 4,112 B); the fewer runs make tiles ~4% longer (2,813 cached tiles). Checked pixel-exact on
+  80 rows with every glyph (all runs in both colours and the busiest rows of the busiest cached tile).
 - Font compiler quirks: glyphs must be white on transparent (black ink is ignored); a glyph without ink
   must be 0×0; `lineHeight` must be ≥ 2; a `\n` in `drawText` advances `lineHeight + 3` px, so rows are drawn
   one `drawText` each; the glyph row lands 1 px below `y` (`ROW_DY = -1`); an empty string is not drawn, so a
@@ -219,6 +224,28 @@ simulator's Instinct 2 had 13,000 B more for watch apps (`memoryLimit` of `watch
 `~/.Garmin/ConnectIQ/Devices/instinct2/compiler.json`, 98304 → 111304, restored afterwards).
 The GIF was recorded before the Storage fix described in `../docs/measurements.md` ("Simulator notes"): in it,
 the screen after the last step of the bend is still missing tiles when the tour switches to the data page.
+
+## Code size
+
+The app's code and data are loaded into the same 94 KB as everything else: a byte less in the release PRG is a
+byte more free memory (removing Map mode: PRG −1,232 B, used memory in Run −1,240 B, simulator, 13 December
+2026). The compiler already optimizes at its highest level by default (`-O 2`; `-O 3`, `z`, `p` change nothing).
+What things cost in a release build for the Instinct 2 (measured in a test project):
+
+| | bytes |
+|---|---|
+| a number or constant in an expression | 5 (a local variable: 2; a member or global: ~8) |
+| an array literal, also a `const [...]b` | ~13 per element, as code that builds it at start |
+| `dc.setColor(c, Graphics.COLOR_TRANSPARENT)` | 22 (a helper function saves only ~3 a call) |
+| a function | ~3 code + ~9 data; a class ~50 |
+| a call to a global function with an empty body | 0: the compiler drops it and its calls (not one that returns a value) |
+| `new WatchUi.MenuItem(...)` + `addItem` | ~30 (`addMenuItem` in `Delegates.mc` saves ~20 a call) |
+
+So byte tables are base64 strings decoded once (`bytes()` in `MapView.mc`, called in `MapView.initialize`: the
+app crashed at start in the simulator while a `const` called it), repeated drawing goes through one loop or helper, all menus share one delegate, and the
+autoplay hooks the release build does not need are empty global functions. These rules took the release PRG from
+48,268 to 44,620 bytes, and the smaller map font (above) the loaded font from 4,112 to 2,472: with no tiles
+loaded, the Run autoplay script stood at 70,512 B used where it had 75,456 B (13 December 2026).
 
 ## Not done yet / open
 

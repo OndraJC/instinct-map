@@ -7,17 +7,21 @@ import { instinctPoints, instinctRoute, toWorld } from '../src/instinct/route';
 import { ROT_N, reduceRotation, rotationPlan, withRamps } from '../src/instinct/rotation';
 import { convertQuarter, cutResponse, tileResponse } from '../src/instinct/tile';
 
-/** What drawText() with the map font paints for one row: 1 = black. */
+/** The font's run lengths, U+0200 + i / U+0300 + i (watch/tools/mapfont.py), and literals 1..254. */
+const RUNS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128];
+
+/** What drawText() with the map font paints for one row: 1 = black. Throws on a code point the font lacks. */
 function draw(s: string, width: number): number[] {
   const out = new Array<number>(width).fill(0);
   let x = 0;
   for (const ch of s) {
     const c = ch.charCodeAt(0);
-    if (c > 0x300 && c <= 0x380) {
-      for (let i = 0; i < c - 0x300; i++) if (x + i < width) out[x + i] = 1;
-      x += c - 0x300;
-    } else if (c > 0x200 && c <= 0x280) x += c - 0x200;
-    else if (c >= 0x100 && c < 0x200) {
+    if (c >= 0x300 && c < 0x300 + RUNS.length) {
+      const n = RUNS[c - 0x300];
+      for (let i = 0; i < n; i++) if (x + i < width) out[x + i] = 1;
+      x += n;
+    } else if (c >= 0x200 && c < 0x200 + RUNS.length) x += RUNS[c - 0x200];
+    else if (c > 0x100 && c < 0x1ff) {
       for (let i = 0; i < 8; i++) if ((c - 0x100) & (0x80 >> i) && x + i < width) out[x + i] = 1;
       x += 8;
     } else throw new Error(`not a map-font glyph: ${c.toString(16)}`);

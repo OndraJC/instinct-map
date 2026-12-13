@@ -4,6 +4,7 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
 import Toybox.Sensor;
+import Toybox.StringUtil;
 import Toybox.System;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
@@ -18,8 +19,7 @@ enum {
 }
 
 // the heart above the heart rate on the data page: x, y, width of each run of pixels (from the screenshot)
-const HEART = [138, 9, 5, 145, 9, 5, 137, 10, 14, 137, 11, 14, 137, 12, 14, 137, 13, 14, 138, 14, 12, 138, 15, 12,
-    139, 16, 10, 140, 17, 8, 141, 18, 6, 142, 19, 4, 143, 20, 2]b;
+const HEART = "igkFkQkFiQoOiQsOiQwOiQ0Oig4Mig8MixAKjBEIjRIGjhMEjxQC"; // base64 (bytes()): an array literal costs ~13 bytes of code an element
 
 // Big values in FONT_NUMBER_MEDIUM, wider ones get FONT_NUMBER_MILD. Left of the disc (data page distance,
 // summary time) the text ends at LEFT_RIGHT (the display's edge around the sub-window is at x 100) and starts
@@ -28,12 +28,9 @@ const LEFT_RIGHT = 99;
 const LEFT_MAX_W = 87;
 const TIMER_MAX_W = 96;
 
-const SCALES = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
-
 // The edge of the main display (semi-octagon, around the sub-window's bezel ring), traced from a simulator
 // screenshot: the border drawn while the timer is stopped follows it.
-const BORDER = [134, 176, 41, 176, 22, 161, 14, 153, 0, 134, 0, 41, 14, 22, 22, 14, 41, 0, 111, 0, 102, 16, 100, 24,
-    100, 37, 102, 45, 106, 55, 115, 64, 129, 72, 137, 74, 150, 74, 158, 72, 176, 62, 176, 134, 162, 153, 153, 162]b;
+const BORDER = "hrApsBahDpkAhgApDhYWDikAbwBmEGQYZCVmLWo3c0CBSIlKlkqeSLA+sIaimZmi"; // base64, as HEART
 
 // Page 0: the map (north up, centred on the position or the pan point). Page 1 (Run, Walk only): a few
 // data fields. The round sub-window is drawn over the map: the pan mode while panning, else timer or clock.
@@ -44,7 +41,6 @@ class MapView extends WatchUi.View {
     var cy as Number = 0;
     var mode as Number = MODE_OFF;
     var page as Number = 0;
-    var lastMissing as Number = 0; // tiles on screen not drawn in the last update (autoplay: the wait at a turn)
     var _msg = null;
     var _msgUntil as Number = 0;
     var _sub = null; // the round sub-window, Graphics.BoundingBox
@@ -60,9 +56,13 @@ class MapView extends WatchUi.View {
     var _wx as Number = 0;
     var _wy as Number = 0;
     var _ay as Number = CENTER; // screen y of the centre point: ROUTE_UP_Y while following in route up
+    var _heart as ByteArray; // HEART and BORDER decoded
+    var _border as ByteArray;
 
     function initialize() {
         View.initialize();
+        _heart = bytes(HEART);
+        _border = bytes(BORDER);
         var z = Application.Storage.getValue("zoom");
         zoom = (z instanceof Number && z >= ZOOM_MIN && z <= ZOOM_MAX) ? z : ZOOM_DEFAULT;
     }
@@ -186,7 +186,7 @@ class MapView extends WatchUi.View {
         var missing = 0;
         if (page == 0) {
             missing = drawMap(dc);
-            lastMissing = missing;
+            debugMissing(missing);
         } else {
             drawData(dc);
         }
@@ -262,10 +262,10 @@ class MapView extends WatchUi.View {
     // (its tile grid reaches negative numbers: floor division)
     function drawTiles(dc, cache, left as Number, top as Number, r as Number, rn as Number) as Number {
         cache.newFrame();
-        var tx0 = floorDiv(left, TILE);
-        var ty0 = floorDiv(top, TILE);
-        var tx1 = floorDiv(left + SCREEN - 1, TILE);
-        var ty1 = floorDiv(top + SCREEN - 1, TILE);
+        var tx0 = tileFloor(left);
+        var ty0 = tileFloor(top);
+        var tx1 = tileFloor(left + SCREEN - 1);
+        var ty1 = tileFloor(top + SCREEN - 1);
         var want = [];
         var dist = [];
         for (var ty = ty0 - 1; ty <= ty1 + 1; ty++) {
@@ -313,10 +313,6 @@ class MapView extends WatchUi.View {
         cache.screenMissing = missing;
         cache.want(want.slice(0, missing + (room > 0 ? room : 0)));
         return missing;
-    }
-
-    function floorDiv(a as Number, b as Number) as Number {
-        return a >= 0 ? a / b : -((b - 1 - a) / b);
     }
 
     function drawTrack(dc, track) as Void {
@@ -493,11 +489,14 @@ class MapView extends WatchUi.View {
 
     function drawScale(dc, y as Number, s as Number, at as Number) as Void {
         var mpp = Geo.metresPerPx(y) * (1 << s);
-        var m = SCALES[0];
-        for (var i = 0; i < SCALES.size(); i++) {
-            if (SCALES[i] / mpp <= 50) {
-                m = SCALES[i];
+        // the longest of 10, 20, 50, 100 ... 10000 m that fits in 50 px
+        var m = 10;
+        var c = 10;
+        for (var i = 0; i < 10; i++) {
+            if (c / mpp <= 50) {
+                m = c;
             }
+            c = i % 3 == 1 ? c * 5 / 2 : c * 2;
         }
         var w = (m / mpp).toNumber();
         var label = m >= 1000 ? (m / 1000) + " km" : m + " m";
@@ -524,11 +523,12 @@ class MapView extends WatchUi.View {
     function stroke(dc, color, width as Number) as Void {
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(width);
-        var n = BORDER.size(); // x, y pairs
+        var b = _border;
+        var n = b.size(); // x, y pairs
         for (var i = 0; i < n; i += 2) {
             var j = (i + 2) % n;
-            dc.drawLine(BORDER[i], BORDER[i + 1], BORDER[j], BORDER[j + 1]);
-            dc.fillCircle(BORDER[i], BORDER[i + 1], width / 2);
+            dc.drawLine(b[i], b[i + 1], b[j], b[j + 1]);
+            dc.fillCircle(b[i], b[i + 1], width / 2);
         }
         dc.setPenWidth(1);
     }
@@ -635,27 +635,24 @@ class MapView extends WatchUi.View {
             dc.drawLine(x + 3, y + 3, x + 11, y + 11);
             dc.drawLine(x - 7, y - 3, x + 1, y - 3);
             dc.drawLine(x - 3, y - 7, x - 3, y + 1);
-        } else if (mode == MODE_PAN_X) {
-            dc.drawLine(x - 10, y, x + 10, y);
-            dc.fillPolygon([[x - 17 - t, y], [x - 9 + t / 2, y - 6 - t], [x - 9 + t / 2, y + 6 + t]]);
-            dc.fillPolygon([[x + 17 + t, y], [x + 9 - t / 2, y - 6 - t], [x + 9 - t / 2, y + 6 + t]]);
-        } else if (mode == MODE_PAN_Y) {
-            dc.drawLine(x, y - 10, x, y + 10);
-            dc.fillPolygon([[x, y - 17 - t], [x - 6 - t, y - 9 + t / 2], [x + 6 + t, y - 9 + t / 2]]);
-            dc.fillPolygon([[x, y + 17 + t], [x - 6 - t, y + 9 - t / 2], [x + 6 + t, y + 9 - t / 2]]);
-        } else {
+        } else if (mode == MODE_VIEW) {
             // eye: just looking
             dc.drawEllipse(x, y, 14, 7);
             dc.fillCircle(x, y, halo ? 6 : 3);
+        } else {
+            // a double arrow along the axis (ax, ay): pan left/right or up/down
+            var ax = mode == MODE_PAN_X ? 1 : 0;
+            var ay = 1 - ax;
+            dc.drawLine(x - 10 * ax, y - 10 * ay, x + 10 * ax, y + 10 * ay);
+            var hw = 6 + t; // half the arrowhead's width
+            for (var s = -1; s <= 1; s += 2) {
+                var tip = s * (17 + t);
+                var base = s * (9 - t / 2);
+                dc.fillPolygon([[x + tip * ax, y + tip * ay], [x + base * ax - hw * ay, y + base * ay - hw * ax],
+                    [x + base * ax + hw * ay, y + base * ay + hw * ax]]);
+            }
         }
         dc.setPenWidth(1);
-    }
-
-    function duration(sec as Number) as String {
-        var h = sec / 3600;
-        var m = (sec / 60) % 60;
-        var s = sec % 60;
-        return h > 0 ? h + ":" + m.format("%02d") + ":" + s.format("%02d") : m + ":" + s.format("%02d");
     }
 
     // ---------------------------------------------------------------- data page
@@ -675,7 +672,7 @@ class MapView extends WatchUi.View {
         if (a.act == ACT_RUN) {
             var speed = info != null && info.currentSpeed != null ? info.currentSpeed : 0.0;
             midLabel = "PACE";
-            mid = speed > 0.3 ? duration((1000.0 / speed).toNumber()) : "--:--";
+            mid = speed > 0.3 ? fmtTime((1000.0 / speed).toNumber()) : "--:--";
         } else if (a.act == ACT_BIKE) {
             var speed = info != null && info.currentSpeed != null ? info.currentSpeed : 0.0;
             midLabel = "SPEED";
@@ -684,8 +681,8 @@ class MapView extends WatchUi.View {
             midLabel = "TIME OF DAY";
             mid = timeOfDay();
         }
-        var v = [(dist / 1000.0).format("%.2f"), mid, duration(timer)];
-        v = dataOverride(v); // autoplay: the screenshot's values
+        var v = [(dist / 1000.0).format("%.2f"), mid, fmtTime(timer)];
+        dataOverride(v); // autoplay: the screenshot's values
 
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(0, 55, 113, 1);
@@ -712,27 +709,25 @@ class MapView extends WatchUi.View {
     // with a white outline straight over the map (no disc).
     function drawHrMap(dc) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        for (var i = 0; i < HEART.size(); i += 3) {
-            dc.fillRectangle(HEART[i] - 2, HEART[i + 1] - 2, HEART[i + 2] + 4, 5);
-        }
+        heart(dc, 2);
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-        for (var i = 0; i < HEART.size(); i += 3) {
-            dc.fillRectangle(HEART[i], HEART[i + 1], HEART[i + 2], 1);
-        }
+        heart(dc, 0);
         outlined(dc, 144, 20, Graphics.FONT_NUMBER_MILD, hrText());
     }
 
     // the data page's sub-window: the heart rate in white in a black disc with a white rim, a heart above it
     function drawHrDisc(dc) as Void {
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(144, 30, 40);
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(144, 30, 38);
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        for (var i = 0; i < HEART.size(); i += 3) {
-            dc.fillRectangle(HEART[i], HEART[i + 1], HEART[i + 2], 1);
-        }
+        drawDisc(dc);
+        heart(dc, 0);
         dc.drawText(144, 20, Graphics.FONT_NUMBER_MILD, hrText(), Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    // the heart, each run of pixels grown by g on every side (g = 2: its white outline)
+    function heart(dc, g as Number) as Void {
+        var h = _heart;
+        for (var i = 0; i < h.size(); i += 3) {
+            dc.fillRectangle(h[i] - g, h[i + 1] - g, h[i + 2] + 2 * g, 1 + 2 * g);
+        }
     }
 
     function timeOfDay() as String {
@@ -743,6 +738,15 @@ class MapView extends WatchUi.View {
         }
         return h + ":" + t.min.format("%02d");
     }
+}
+
+// the sub-window's black disc with a white rim (data page, summary); leaves white as the colour to draw in it
+function drawDisc(dc) as Void {
+    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+    dc.fillCircle(144, 30, 40);
+    dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+    dc.fillCircle(144, 30, 38);
+    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
 }
 
 // a big value in the field left of the disc: centred at 68 as on the original data page, moved left as far as
@@ -756,4 +760,12 @@ function drawLeftValue(dc, s as String, dy as Number) as Void {
     }
     var x = 68 + w / 2 > LEFT_RIGHT ? LEFT_RIGHT - w / 2 : 68;
     dc.drawText(x, (f == Graphics.FONT_NUMBER_MEDIUM ? 16 : 20) + dy, f, s, Graphics.TEXT_JUSTIFY_CENTER);
+}
+
+// a byte table kept as base64 text (decoded when the view is made: a const cannot call a function at load)
+function bytes(s as String) as ByteArray {
+    return StringUtil.convertEncodedString(s, {
+        :fromRepresentation => StringUtil.REPRESENTATION_STRING_BASE64,
+        :toRepresentation => StringUtil.REPRESENTATION_BYTE_ARRAY,
+    }) as ByteArray;
 }
