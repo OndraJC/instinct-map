@@ -79,7 +79,8 @@ class InstinctMapApp extends Application.AppBase {
 
     function getInitialView() {
         var last = Application.Storage.getValue("act");
-        var m = new WatchUi.Menu2({:title => "Mode", :focus => last instanceof Number ? last : ACT_RUN});
+        // the focus is the item's place: Bike (3) and Map (2) are listed in the other order (n ^ n >> 1 swaps them)
+        var m = new WatchUi.Menu2({:title => "Mode", :focus => last instanceof Number ? last ^ (last >> 1) : ACT_RUN});
         addMenuItem(m, "Run", null, ACT_RUN);
         addMenuItem(m, "Walk", null, ACT_WALK);
         addMenuItem(m, "Bike", null, ACT_BIKE);

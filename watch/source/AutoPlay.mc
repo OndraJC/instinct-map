@@ -279,31 +279,38 @@ function script() as Array {
 }
 
 // The tour for the screen recording in ../docs/demo.gif (build.sh -a tour): the local backend (tile-origin/run.sh)
-// with a route of your own active (written for bled-demo.gpx, a loop around Lake Bled, 8 rotation steps: a
-// 135-degree bend at points 133-136, rotations 0, 7, 6). The mode menu, Bike, the map before the start, the start,
-// the bend at 6 m/s with tiles as slow as on the watch (1.3 s a download, two at a time; 0.4 s a tile from
-// Storage), the data page, the menu, pause, save and the summary.
+// with a route of your own active (written for trip-demo.gpx, a 62 km loop Bled - Bohinj - Bled, 8 rotation steps:
+// one 45-degree bend at point 48, rotation 5 to 6, between two straights), the app's Storage empty (the mode menu on
+// Run). The buttons are pressed in the simulator ("key", the recording script does it; the menu, a hold of UP, is
+// not): Run, the map before the start, the start, 25 s at 6 m/s with the bend after 12 s (prefetch has the tiles
+// past it in Storage by then), tiles as slow as on the watch (1.3 s a download, two at a time; 0.4 s a tile from
+// Storage), the data page, Pan / Zoom from the menu and one level out, pause, save and the summary.
 (:autoplay :aptour)
 function script() as Array {
     return [
-        [3, "pick-bike"],
-        [3, "zoom16"],
+        [1, "bt 1300"],
+        [1, "store 400"],
+        [1, "trace"],
+        [1, "zoom16"],
+        [3, "key enter"], // Run
+        [3, "wait-map"],
         [3, "showvalues"],
-        [3, "bt 1300"],
-        [3, "store 400"],
-        [3, "trace"],
         [3, "demo"],
         [3, "speed 1.5"],
-        [3, "seg 132"],
-        [8, "select"], // start
-        [9, "speed 6"],
-        [27, "down"], // data page
-        [30, "up"],
-        [31, "menu"],
-        [33, "pop"],
-        [34, "select"], // stop: the pause menu
-        [36, "pause-save"],
-        [40, "done"],
+        [3, "seg 47 566"], // 80 m before the bend
+        [3, "fix"],
+        [6, "key enter"], // start
+        [7, "speed 6"],
+        [31, "key down"], // data page
+        [33, "key up"],
+        [34, "menu"],
+        [36, "key enter"], // Pan / Zoom
+        [37, "key down"], // zoom out
+        [39, "key back"], // the map follows the position again
+        [46, "key enter"], // stop: the pause menu
+        [48, "key down"], // Save
+        [49, "key enter"],
+        [53, "done"],
     ];
 }
 
@@ -450,6 +457,8 @@ class AutoPlay {
         }
         if (apDs % 10 == 0) {
             tick();
+        } else if (_waitMap) {
+            run();
         }
     }
 
@@ -462,8 +471,22 @@ class AutoPlay {
                 " " + a.tiles.count() + " " + a.tiles.loading() + " " + System.getSystemStats().freeMemory + " e" + apErrors +
                 " m" + apMissing + " pf" + a.tiles.pf.count() + " w" + apStores + " l" + apLoadsPf);
         }
+        run();
+    }
+
+    var _waitMap = false;
+
+    // the script's commands that are due; "wait-map" holds the rest until the map is shown (after a "key enter"
+    // in the mode menu: build.sh's recording presses "key <button>" in the simulator itself)
+    function run() as Void {
+        var a = app();
+        var d = a.delegate;
         while (_i < SCRIPT.size() && SCRIPT[_i][0] <= _t) {
             var s = SCRIPT[_i][1];
+            _waitMap = s.equals("wait-map") && a.view == null;
+            if (_waitMap) {
+                return;
+            }
             _i++;
             System.println("AP " + _t + " " + s);
             if (s.find("shot ") == 0) {
@@ -512,10 +535,13 @@ class AutoPlay {
                 System.println("AP ROT " + a.rot + " of " + a.rotN +
                     " turned " + a.turned + " seg " + a._seg +
                     (a.demo != null ? " demo " + a.demo._i : "") + " plan " + a.route.rotPlan);
-            } else if (s.find("seg ") == 0) {
+            } else if (s.find("seg ") == 0) { // "seg <point>" or "seg <point> <metres along its segment>"
                 if (a.demo != null) {
-                    a.demo._i = s.substring(4, s.length()).toNumber();
-                    a.demo._t = 0.0;
+                    var arg = s.substring(4, s.length());
+                    var sp = arg.find(" ");
+                    var i = (sp == null ? arg : arg.substring(0, sp)).toNumber();
+                    a.demo._i = i;
+                    a.demo._t = sp == null ? 0.0 : arg.substring(sp + 1, arg.length()).toFloat() / Geo.metresPerPx(a.route.ys[i]);
                     a.heading = new HeadingFilter(); // no course across the jump
                     a._ox = null;
                 }
@@ -532,7 +558,13 @@ class AutoPlay {
             } else if (s.equals("showvalues")) {
                 apShow = true;
             } else if (s.equals("zoom16")) {
-                a.view.setZoom(16);
+                if (a.view == null) {
+                    Application.Storage.setValue("zoom", 16); // before the map: its zoom at start
+                } else {
+                    a.view.setZoom(16);
+                }
+            } else if (s.equals("fix")) {
+                a.demo.step(); // the demo's position now, not at its next step
             } else if (s.equals("rotdown")) {
                 a.rotationDown();
             } else if (s.equals("routeup-toggle")) {

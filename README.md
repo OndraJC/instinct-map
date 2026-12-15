@@ -41,7 +41,7 @@ the same code, built for one or the other.
 Watches: the **Instinct 2** is the target. The Android variant also has test builds for the **Instinct 2X
 Solar**, the **Instinct 3 Solar** (45 and 50 mm) and the **Instinct E 45 mm**, all 176 x 176 px: same code, run only in the simulator.
 
-![The app in the simulator: the mode menu, Bike, the map before the start, a 135° bend of the route-up map with tiles as slow as on the watch, the data page, the menu, pause and the summary](docs/demo.gif)
+![The app in the simulator, each pressed button marked: Run, the map before the start, a run through one 45° bend of the route-up map with tiles as slow as on the watch, the data page, zooming out from the menu, pause, save and the summary](docs/demo.gif)
 
 The web manager: upload GPX routes, preview them on OpenTopoMap with the simplified route and its turns, and
 pick the one the watch follows. On the left in a browser (cloud variant), on the right the same page in the

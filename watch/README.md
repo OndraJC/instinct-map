@@ -19,7 +19,7 @@ Status: **early stage**, a prototype tested on one Instinct 2 with the cloud bac
 ./build.sh -s                         # build (debug) and run in the simulator
 ./build.sh -a                         # autoplay: a Run mode button script, screenshots land in bin/shots/
 ./build.sh -a map                     # the same for Map mode (-a walk: Walk, -a bike: Bike, -a rot: the rotating map)
-./build.sh -a tour                    # the tour in ../docs/demo.gif (see "Recording the demo GIF")
+python3 tools/record_tour.py         # the tour in ../docs/demo.gif (build.sh -a tour; see "Recording the demo GIF")
 ./build.sh -r                         # release build (no demo walk)
 INSTINCT_API_BASE=https://map.example.com ./build.sh -c -s   # against your deployed Worker in the simulator
 INSTINCT_API_BASE=https://map.example.com \
@@ -212,18 +212,24 @@ from the movement: only from the route, so all of it is worked out on the server
 
 ## Recording the demo GIF
 
-`../docs/demo.gif` is `build.sh -a tour` (`AutoPlay.mc`), recorded from outside the simulator: the watch region of
-the simulator window grabbed with `grim` about every 80 ms, the frames joined with their real timing (ffmpeg). The
-tour makes the simulator as slow as the watch:
+`../docs/demo.gif` is `build.sh -a tour` (`AutoPlay.mc`) run and recorded by `tools/record_tour.py`, with the
+local backend (`tile-origin/run.sh`) and a route of your own active (the GIF: a 62 km loop Bled - Bohinj - Bled;
+another route with a gentle bend needs the tour's `seg` line changed). The tour's buttons are pressed in the simulator itself, so the menus move as
+on the watch: the script prints `key <button>`, and `record_tour.py` sends that key to the simulator window
+(`hyprctl`). The menu (a hold of UP) is opened by the script. The watch region of the simulator window is grabbed
+with `grim` about every 80 ms, and the frames are joined with their real timing (ffmpeg), each pressed button
+marked. The tour makes the simulator as slow as the watch:
 - each tile request waits 1.3 s, two at a time (`bt 1300`, as measured over Bluetooth);
 - each tile from Storage waits 0.4 s (`store 400`).
+
+In the GIF the screen is complete 2.5 s after the map turns at the bend: prefetch had the tiles past it in
+Storage. Before recording, the tiles of that stretch were fetched once through the local backend, so that a
+slow OpenTopoMap (a source tile timed out after 20 s in one test run) does not hold up the recording.
 
 The autoplay test code takes 12.7 KB of app memory (free at start: release 40.3 KB, debug 36.0 KB, autoplay
 27.6 KB). The simulator would therefore be short of memory where the watch is not. For the recording, the
 simulator's Instinct 2 had 13,000 B more for watch apps (`memoryLimit` of `watchApp` in
 `~/.Garmin/ConnectIQ/Devices/instinct2/compiler.json`, 98304 → 111304, restored afterwards).
-The GIF was recorded before the Storage fix described in `../docs/measurements.md` ("Simulator notes"): in it,
-the screen after the last step of the bend is still missing tiles when the tour switches to the data page.
 
 ## Code size
 
