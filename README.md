@@ -11,6 +11,17 @@ the route. Near the route the map turns so the route ahead points up.
 > watch yet** (only in the Android emulator against the Connect IQ simulator). Expect rough edges: no turn
 > alerts, no off-route alerts, battery use not measured.
 
+![The app in the simulator, each pressed button marked: Run, the map before the start, a run through one 45° bend of the route-up map with tiles as slow as on the watch, the data page, zooming out from the menu, pause, save and the summary](docs/demo.gif)
+
+The web manager: upload GPX routes, preview them on OpenTopoMap with the simplified route and its turns, and
+pick the one the watch follows. On the left in a browser (cloud variant), on the right the same page in the
+Android companion; both can switch the map to "1-bit (watch)", what the watch receives.
+
+<p>
+  <img src="docs/web-manager.png" width="74%" alt="The web manager: routes on the left, the active Lake Bled loop on an OpenTopoMap map with its turns">
+  <img src="docs/android-companion.png" width="23%" alt="The Android companion: the routes and the active Lake Bled loop on the colour map, its map pre-loaded on the phone">
+</p>
+
 ## Two variants
 
 The watch gets its route and every map tile from a server. You choose where that server runs; the watch app is
@@ -40,17 +51,6 @@ the same code, built for one or the other.
 
 Watches: the **Instinct 2** is the target. The Android variant also has test builds for the **Instinct 2X
 Solar**, the **Instinct 3 Solar** (45 and 50 mm) and the **Instinct E 45 mm**, all 176 x 176 px: same code, run only in the simulator.
-
-![The app in the simulator, each pressed button marked: Run, the map before the start, a run through one 45° bend of the route-up map with tiles as slow as on the watch, the data page, zooming out from the menu, pause, save and the summary](docs/demo.gif)
-
-The web manager: upload GPX routes, preview them on OpenTopoMap with the simplified route and its turns, and
-pick the one the watch follows. On the left in a browser (cloud variant), on the right the same page in the
-Android companion; both can switch the map to "1-bit (watch)", what the watch receives.
-
-<p>
-  <img src="docs/web-manager.png" width="74%" alt="The web manager: routes on the left, the active Lake Bled loop on an OpenTopoMap map with its turns">
-  <img src="docs/android-companion.png" width="23%" alt="The Android companion: the routes and the active Lake Bled loop on the colour map, its map pre-loaded on the phone">
-</p>
 
 ## What is in here
 
