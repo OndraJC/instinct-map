@@ -5,6 +5,10 @@
 #   android/build.sh -e       ... in the Android emulator instead (headless, AVD "companion" from tools/setup-sdk.sh -e),
 #                             with this PC's 127.0.0.1:8770 forwarded to it: the Garmin simulator (watch/build.sh
 #                             -s or -a ...) then talks to the app in the emulator as the watch to the phone
+#   UPLOAD_KEYSTORE=upload.p12 UPLOAD_KEYSTORE_PASSWORD=... android/build.sh -p
+#                             the Google Play bundle -> android/bin/InstinctMapCompanion.aab, signed with your upload
+#                             key (a PKCS12 keystore, key alias "upload"; Play App Signing re-signs it). The APK stays
+#                             signed with the debug key.
 #   android/build.sh -t       the core's unit tests
 #   android/build.sh -d       the companion's server on this PC (http://127.0.0.1:8770, data in core/build/dev):
 #                             the simulator's watch/build.sh -s talks to it as the watch to the phone
@@ -17,16 +21,28 @@ export JAVA_HOME=${JAVA_HOME_21:-$HOME/Android/jdk-21}
 export ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk}
 [[ -x $JAVA_HOME/bin/java && -d $ANDROID_HOME ]] || { echo "run android/tools/setup-sdk.sh first" >&2; exit 1; }
 [[ -f local.properties ]] || echo "sdk.dir=$ANDROID_HOME" >local.properties
-install=0; emu=0
-while getopts "itde" o; do
+install=0; emu=0; play=0
+while getopts "itdep" o; do
     case $o in
         i) install=1 ;;
+        p) play=1 ;;
         e) install=1; emu=1 ;;
         t) exec ./gradlew -q :core:test ;;
         d) exec ./gradlew -q :core:devServer ;;
         *) exit 2 ;;
     esac
 done
+if [[ $play == 1 ]]; then
+    [[ -f ${UPLOAD_KEYSTORE:-} && -n ${UPLOAD_KEYSTORE_PASSWORD:-} ]] ||
+        { echo "-p: set UPLOAD_KEYSTORE (the keystore file) and UPLOAD_KEYSTORE_PASSWORD" >&2; exit 1; }
+    export UPLOAD_KEYSTORE UPLOAD_KEYSTORE_PASSWORD
+    # no daemon and no configuration cache: the password stays in this one process
+    ./gradlew -q --no-daemon --no-configuration-cache :app:bundleRelease
+    mkdir -p bin
+    cp app/build/outputs/bundle/release/app-release.aab bin/InstinctMapCompanion.aab
+    echo "bin/InstinctMapCompanion.aab ($(du -h bin/InstinctMapCompanion.aab | cut -f1)), for Google Play"
+    exit 0
+fi
 ./gradlew -q :app:assembleRelease
 mkdir -p bin
 cp app/build/outputs/apk/release/app-release.apk bin/InstinctMapCompanion.apk

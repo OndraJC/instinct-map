@@ -93,15 +93,18 @@ class MainActivity : Activity() {
         chooser = null
     }
 
-    /** the server runs on while the phone may doze: ask once to leave the app out of battery optimisation */
+    /** the server runs on while the phone may doze: once, the battery optimisation list, to take the app out of
+     *  it (Google Play allows the direct request, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, only to a few kinds of
+     *  apps) */
     private fun askBatteryOnce() {
         val prefs = getSharedPreferences("app", MODE_PRIVATE)
         val pm = getSystemService(PowerManager::class.java)
         if (pm.isIgnoringBatteryOptimizations(packageName) || prefs.getBoolean("askedBattery", false)) return
         prefs.edit().putBoolean("askedBattery", true).apply()
         runCatching {
-            @Suppress("BatteryLife")
-            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            Toast.makeText(this, "So the watch gets its map with the screen off: set ${getString(R.string.app_name)} " +
+                "to \"Not optimized\" (\"All apps\" in the list)", Toast.LENGTH_LONG).show()
         }
     }
 
