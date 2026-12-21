@@ -32,7 +32,11 @@ object Core {
     fun get(ctx: Context): Companion = instance ?: synchronized(this) {
         instance ?: run {
             val app = ctx.applicationContext
-            Companion(app.filesDir, decoder, { app.assets.open("index.html").use { it.readBytes() } }) { onStatus(it) }
+            // the page is tile-origin's; its heading and title say "Instinct map dev"
+            val name = app.getString(R.string.app_name)
+            val page = { app.assets.open("index.html").use { it.readBytes() }.decodeToString()
+                .replace("Instinct map dev", name).encodeToByteArray() }
+            Companion(app.filesDir, decoder, page) { onStatus(it) }
                 .also { instance = it }
         }
     }
