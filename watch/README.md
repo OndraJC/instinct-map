@@ -1,7 +1,7 @@
 # Instinct Map (Instinct 2 watch app)
 
 **Needs a server**: either the Android companion on your phone ([../android](../android/README.md), `build.sh -m`;
-alpha, untested on a real watch) or a deployed cloud backend ([../docs/infrastructure.md](../docs/infrastructure.md),
+alpha) or a deployed cloud backend ([../docs/infrastructure.md](../docs/infrastructure.md),
 `build.sh -c`). The watch has nothing to show without one of them. Early stage, for testing only.
 
 A standalone Connect IQ **watch app** for the Instinct 2: records a run, walk or bike ride, shows a 1-bit map with the
@@ -11,7 +11,7 @@ route-up map tiles come from the tile origin (`../tile-origin`), see [../docs/in
 In the simulator it can also use `../tile-origin/run.sh` on the same PC as its whole backend.
 
 Status: **early stage**, a prototype tested on one Instinct 2 with the cloud backend (walks and rides, December
-2026). The Android variant (`-m`) also has test builds for the Instinct 2X Solar, the Instinct 3 Solar 45/50 mm and the Instinct E 45 mm
+2026); the Android companion works with it too (a first test). The Android variant (`-m`) also has test builds for the Instinct 2X Solar, the Instinct 3 Solar 45/50 mm and the Instinct E 45 mm
 (`DEVICES=all`), run only in the simulator.
 
 ```bash
@@ -32,7 +32,8 @@ Copy `bin/InstinctMap.prg` (or the `-m` build's `bin/InstinctMap-phone-<device>.
 watch (USB). `-c` combines with the others. With
 `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET` set (a Cloudflare Access service token) it compiles them into
 the PRG, so such a PRG must not be shared. Without `-c`, `source-local/Backend.mc` points at
-`http://127.0.0.1:8770` (plain HTTP works in the simulator only).
+`http://127.0.0.1:8770` (plain HTTP works in the simulator and, on the watch, to the Android companion through Garmin
+Connect).
 
 Requirements: the Connect IQ SDK (the script reads `~/.Garmin/ConnectIQ/current-sdk.cfg`) and a developer key
 (`KEY=path/to/key.der`; without it one is generated in `.keys/`).

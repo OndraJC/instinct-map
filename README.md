@@ -7,8 +7,8 @@ the route. Near the route the map turns so the route ahead points up.
 
 > [!WARNING]
 > **Early stage, for testing only.** A prototype: the cloud variant was built and tested on one Instinct 2 in
-> December 2026 (walks and rides); the Android variant is **alpha and has not been tried on a real phone and
-> watch yet** (only in the Android emulator against the Connect IQ simulator). Expect rough edges: no turn
+> December 2026 (walks and rides); the Android variant is **alpha**: it works on a real Android phone with an
+> Instinct 2, but has had only a first test there. Expect rough edges: no turn
 > alerts, no off-route alerts, battery use not measured.
 
 ![The app in the simulator, each pressed button marked: Run, the map before the start, a run through one 45° bend of the route-up map with tiles as slow as on the watch, the data page, zooming out from the menu, pause, save and the summary](docs/demo.gif)
@@ -34,7 +34,7 @@ the same code, built for one or the other.
 | Routes | the app's screen; share a GPX to it | a web manager in the browser |
 | Offline | the map along the active route is pre-loaded on the phone | needs a signal (tiles come from the cloud) |
 | Phones | Android only, sideloaded | any phone with Garmin Connect |
-| Status | alpha, untested on a real watch | tested on one Instinct 2 |
+| Status | alpha, works with a real phone and an Instinct 2 (first test) | tested on one Instinct 2 |
 | Watch build | `watch/build.sh -m -r` (or a [release](https://github.com/OndraJC/instinct-map/releases)) | `watch/build.sh -c -r` |
 
 > [!IMPORTANT]

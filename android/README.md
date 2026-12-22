@@ -1,8 +1,8 @@
 # Instinct Map companion (Android)
 
 > [!WARNING]
-> **Alpha, early stage, for testing only.** It runs in the Android emulator against the Connect IQ simulator,
-> but it has **not been tried with a real phone and watch yet**. Expect bugs; don't rely on it on the trail.
+> **Alpha, early stage, for testing only.** It works with a real Android phone and an Instinct 2 (December 2026),
+> but has had only a first test there. Expect bugs; don't rely on it on the trail.
 
 The second way to run Instinct Map, next to the cloud backend (`../worker` + `../tile-origin`): a small
 Android app that does on the phone what the backend does. It keeps the GPX routes and the active one, plans
