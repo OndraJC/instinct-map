@@ -1,7 +1,6 @@
 # Privacy policy: Instinct Map companion (Android)
 
-Effective 21 December 2026. This policy covers the Android app "Instinct Map" (package
-`app.instinctmap.companion`), distributed on Google Play and as an APK on this repository's releases page. The
+Effective 23 December 2026. This policy covers the Android app "Instinct Map", distributed on Google Play and as an APK on this repository's releases page. The
 app is developed by OndraJC (github.com/OndraJC) as a free, open-source hobby project.
 
 ## Summary
@@ -22,7 +21,8 @@ Connect app on the same phone. The app's own screen is a page served by the same
 - **Routes**: the GPX files you add (shared to the app, opened with it, or uploaded on its page), and which one
   is active.
 - **Map tiles**: map images downloaded from OpenTopoMap and the black-and-white tiles made from them for the
-  watch, kept so the map works later without a signal.
+  watch, kept so the map works later without a signal. Tiles older than a month are deleted and downloaded again
+  when needed.
 - **Settings**: for example whether you were already asked about battery optimisation.
 
 All of it is stored in the app's private storage, is not backed up (Android backup is turned off for this app)
@@ -34,10 +34,19 @@ your routes or tiles from it while the app is running. Devices on your Wi-Fi or 
 ## Data sent off your phone
 
 - **OpenTopoMap** (tile.opentopomap.org): the app downloads map tiles over HTTPS, both to pre-load the map
-  along your active route and when your watch shows an area that is not stored yet. Each request contains the
+  along your active route, or 20 km around a place when you ask for it, and when your watch shows an area that is not stored yet. Each request contains the
   tile's position (which reveals the map area, and so roughly where your route or your watch is), your IP
   address and the app's name and version. OpenTopoMap is an independent service; see opentopomap.org for its
   terms.
+- **Other map types** (optional, Google Play version 0.1.0-beta.3 and later): if you choose the Street or
+  Cycling map, or switch on Hiking trails, the app's page loads tiles from tile.openstreetmap.org, CyclOSM
+  (hosted by OpenStreetMap France) or waymarkedtrails.org. Those requests contain the tile's position, your IP
+  address and the app's name. These are independent services with their own terms.
+- **brouter.de** (route planning, "follow paths", the default for each point): the points you tap are sent to
+  this public routing service to get the path between them, with your IP address. Switch to "direct" before
+  placing a point to use a straight line instead.
+- **api.open-meteo.com** (route planning): 100 positions along the planned route are sent to Open-Meteo to draw
+  its height profile, with your IP address.
 - **unpkg.com**: the app's page loads the Leaflet map library from this public content delivery network. The
   request contains your IP address and no route or location data.
 - **Garmin**: your watch talks to this app through Garmin's Connect app and Bluetooth. Garmin's own privacy
@@ -52,7 +61,12 @@ The developer runs no server for this app and receives none of this data.
   the phone's screen is off, so the watch can get its map. The notification has a Stop button.
 - **Run at startup**: to start the local server again after the phone restarts.
 
-The app does not request your location, contacts, camera, microphone or storage permissions.
+- **Location** (optional, Google Play version 0.1.0-beta.2 and later): used only while the app is open and no
+  route is active, to show the map around you. Your position stays on the phone; it is not stored or sent to the
+  developer. The map tiles of that area are downloaded from OpenTopoMap, as described above. You can refuse the
+  permission; everything else works without it.
+
+The app does not request contacts, camera, microphone or storage permissions.
 
 ## Children
 
