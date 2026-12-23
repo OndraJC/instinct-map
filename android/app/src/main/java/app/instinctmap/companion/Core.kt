@@ -7,8 +7,14 @@ import android.graphics.ColorSpace
 import app.instinctmap.core.Companion
 import app.instinctmap.core.Convert
 import app.instinctmap.core.Decoder
+import app.instinctmap.core.HttpServer
+import app.instinctmap.core.Response
+import android.util.Log
 
-/** The one companion of the process: the service serves it, the activity adds shared GPX files to it. */
+/**
+ * The one companion of the process and its HTTP server. The server listens while the app is open (its page comes
+ * from it) or the service is on; the watch is answered only with the service on.
+ */
 object Core {
     const val PORT = 8770 // watch/source-local/Backend.mc: http://127.0.0.1:8770
     @Volatile private var instance: Companion? = null
@@ -29,14 +35,40 @@ object Core {
         Convert.Rgb(256, 256, px)
     }
 
+    private var server: HttpServer? = null
+    @Volatile var activityOpen = false
+
+    /** null, or why it cannot listen */
+    @Synchronized
+    fun listen(ctx: Context): String? {
+        if (server != null) return null
+        val core = get(ctx)
+        try {
+            server = HttpServer(PORT, { q ->
+                if (!ServerService.running && q.path.startsWith("/api/watch/")) {
+                    Response.json(423, mapOf("error" to "stopped")) // watch/source: netState
+                } else core.handle(q)
+            }) { Log.d("InstinctMap", it) }.also { it.start() }
+        } catch (e: Exception) {
+            return "port $PORT is taken: ${e.message}"
+        }
+        core.warm.start()
+        core.warm.poke()
+        return null
+    }
+
+    @Synchronized
+    fun closeIfIdle(ctx: Context) {
+        if (activityOpen || ServerService.running) return
+        server?.stop()
+        server = null
+        get(ctx).warm.stop()
+    }
+
     fun get(ctx: Context): Companion = instance ?: synchronized(this) {
         instance ?: run {
             val app = ctx.applicationContext
-            // the page is tile-origin's; its heading and title say "Instinct map dev"
-            val name = app.getString(R.string.app_name)
-            val page = { app.assets.open("index.html").use { it.readBytes() }.decodeToString()
-                .replace("Instinct map dev", name).encodeToByteArray() }
-            Companion(app.filesDir, decoder, page) { onStatus(it) }
+            Companion(app.filesDir, decoder, { app.assets.open("index.html").use { it.readBytes() } }) { onStatus(it) }
                 .also { instance = it }
         }
     }

@@ -540,10 +540,19 @@ class MapView extends WatchUi.View {
         if (a.fix == null || a.fix.lost()) {
             parts.add("no GPS");
         }
-        if (missing > 0) {
+        if (netState != 0) {
+            // what to do, not a code: a box while the map has holes, one line over a complete one
+            var phone = netState == -104;
+            if (missing > 0) {
+                box2(dc, 114, phone ? "No phone" : "Map server off",
+                    phone ? "check Bluetooth" : (netState == 423 ? "start it in app" : "open phone app"));
+            } else {
+                parts.add(phone ? "no phone" : "server off");
+            }
+        } else if (missing > 0) {
             parts.add(a.tiles.loading() > 0 ? "map.." : "no map");
         }
-        if (a.route.status.length() > 0) {
+        if (netState == 0 && a.route.status.length() > 0) {
             parts.add(a.route.status);
         }
         var y = 4;
@@ -570,6 +579,20 @@ class MapView extends WatchUi.View {
         }
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, y, font, s, j);
+    }
+
+    // two centred lines in one box, its top at y
+    function box2(dc, y as Number, a as String, b as String) as Void {
+        var f = Graphics.FONT_XTINY;
+        var h = Graphics.getFontHeight(f);
+        var w = dc.getTextWidthInPixels(a, f);
+        var wb = dc.getTextWidthInPixels(b, f);
+        w = (wb > w ? wb : w) + 12;
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(CENTER - w / 2, y, w, 2 * h + 4, 4);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(CENTER, y + 2, f, a, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(CENTER, y + 2 + h, f, b, Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     function box(dc, x as Number, y as Number, s as String, font) as Void {

@@ -238,6 +238,7 @@ class Prefetch {
     function done(k as String, code as Number, data, z) as Void {
         _pending.remove(k);
         _cache._inFlight--;
+        reached(code);
         var cut = code == 200 ? cutOf(data) : null;
         if (cut != null) {
             data = null;

@@ -160,6 +160,7 @@ class TileCache {
         _inFlight--;
         _pending.remove(k);
         debugDone(k, code);
+        reached(code);
         var cut = code == 200 ? cutOf(data) : null;
         if (cut != null) {
             _failed.remove(k);
@@ -223,6 +224,18 @@ class TileCache {
         _seen = {};
         _failed = {};
     }
+}
+
+// 0 while the phone's server answers, else the code of the last request that did not reach it: a connection
+// error (-300 when the app is not running, -104 without the phone) or 423 (the server stopped in the app)
+var netState = 0;
+
+function reached(code as Number) as Void {
+    var down = code == 423 || code == -300 || code == -104 || (code < 0 && code > -100);
+    if (!down && netState != 0) {
+        app().tiles._failed = {}; // back: ask for them again at once
+    }
+    netState = down ? code : 0;
 }
 
 // a tile's CUT_N strings from a response {"t": [...]} or from Storage; null if it is not one

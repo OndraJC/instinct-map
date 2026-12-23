@@ -22,6 +22,8 @@ class SourceUnavailable(msg: String) : IOException(msg)
 /**
  * Watch tiles from OpenTopoMap, as tile-origin/server.py with MAP_SOURCE=otm: source tiles kept on disk
  * (dir/otm/z/x/y.img, empty = none there), converted tiles too (dir/out/.../z/x/y.txt, one map-font row a line).
+ * Every tile is kept and used again for MAX_AGE_MS; then it is useless: not served, and deleted by [purge].
+ * A converted tile is as old as the oldest source tile it was made from.
  */
 class Tiles(
     private val dir: File,
@@ -36,6 +38,9 @@ class Tiles(
         const val METHOD = "lines"
         const val URL_FMT = "https://tile.opentopomap.org/%d/%d/%d.png"
         const val UA = "instinct-map-companion/0.1"
+        const val MAX_AGE_MS = 30L * 24 * 3600 * 1000
+
+        fun fresh(f: File) = f.exists() && System.currentTimeMillis() - f.lastModified() < MAX_AGE_MS
 
         /** bytes, null on 404 (no tile there); throws when the source cannot be reached */
         fun download(url: String): ByteArray? {
@@ -58,6 +63,7 @@ class Tiles(
 
     /** source tiles downloaded so far (the pre-load paces itself on this) */
     val downloads = AtomicInteger()
+    private val oldest = ThreadLocal<Long>() // of the source tiles the running conversion used
     private val locks = ConcurrentHashMap<String, Any>()
     private val pool = Executors.newFixedThreadPool(4) { r -> Thread(r, "source").apply { isDaemon = true } }
     private val bwCache = lru<String, BooleanArray>(256)
@@ -68,6 +74,11 @@ class Tiles(
 
     private fun white() = Convert.Rgb(256, 256)
 
+    fun hasSource(z: Int, x: Int, y: Int): Boolean {
+        val n = 1 shl z
+        return y !in 0 until n || fresh(File(dir, "$SOURCE/$z/${Math.floorMod(x, n)}/$y.img"))
+    }
+
     /** the source tile as the source sent it (PNG), kept on disk; empty where it has none */
     fun sourceBytes(z: Int, x0: Int, y: Int): ByteArray {
         val n = 1 shl z
@@ -75,7 +86,7 @@ class Tiles(
         val x = Math.floorMod(x0, n)
         val f = File(dir, "$SOURCE/$z/$x/$y.img")
         return synchronized(locks.computeIfAbsent(f.path) { Any() }) {
-            if (!f.exists()) {
+            if (!fresh(f)) {
                 val b = fetch(URL_FMT.format(z, x, y)) ?: ByteArray(0)
                 downloads.incrementAndGet()
                 f.parentFile.mkdirs()
@@ -84,6 +95,14 @@ class Tiles(
                 tmp.renameTo(f)
             }
             f.readBytes()
+        }
+    }
+
+    /** delete what is older than MAX_AGE_MS */
+    fun purge() {
+        dir.walkBottomUp().forEach { f ->
+            if (f.isFile && !fresh(f)) f.delete()
+            else if (f.isDirectory && f != dir) f.delete() // only when empty
         }
     }
 
@@ -105,6 +124,8 @@ class Tiles(
             } catch (e: java.util.concurrent.ExecutionException) {
                 throw e.cause ?: e
             }
+            val f = File(dir, "$SOURCE/$z/${Math.floorMod(sx, 1 shl z)}/$sy.img")
+            if (f.exists()) oldest.set(minOf(oldest.get() ?: Long.MAX_VALUE, f.lastModified()))
             val ox = (sx - sx0) * 256
             val oy = (sy - sy0) * 256
             for (row in 0 until 256) System.arraycopy(img.px, row * 256, canvas.px, (oy + row) * cw + ox, 256)
@@ -166,20 +187,23 @@ class Tiles(
     /** already converted (on disk) */
     fun has(z: Int, x: Int, y: Int, r0: Int = 0, n0: Int = 1): Boolean {
         val (r, n) = if (r0 != 0) Rotation.reduce(r0, n0) else Pair(0, 1)
-        return outFile(z, x, y, r, n).exists()
+        return fresh(outFile(z, x, y, r, n))
     }
 
     /** the tile's rows as map-font strings, kept on disk once converted */
     fun rows(z: Int, x: Int, y: Int, r0: Int = 0, n0: Int = 1): List<String> {
         val (r, n) = if (r0 != 0) Rotation.reduce(r0, n0) else Pair(0, 1)
         val f = outFile(z, x, y, r, n)
-        if (f.exists()) return f.readText().split('\n')
+        if (fresh(f)) return f.readText().split('\n')
+        synchronized(bwCache) { bwCache.remove("$z/$x/$y") } // made anew, so that its age is known
+        oldest.remove()
         val black = if (r != 0) bwRot(z, x, y, r, n) else bw(z, x, y)
         val rows = (0 until TILE).map { FontCode.encodeRow(black, it * TILE, TILE) }
         f.parentFile.mkdirs()
         val tmp = File(f.path + ".${Thread.currentThread().id}.tmp")
         tmp.writeText(rows.joinToString("\n"))
         tmp.renameTo(f)
+        oldest.get()?.let { f.setLastModified(it) }
         return rows
     }
 

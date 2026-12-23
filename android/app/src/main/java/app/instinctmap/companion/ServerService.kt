@@ -10,13 +10,11 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.util.Log
-import app.instinctmap.core.HttpServer
 
 /**
- * Keeps the server on 127.0.0.1:8770 running while the app is in the background (a foreground service with a
- * quiet notification). Stop: the notification's Stop; the watch then gets no map or route until the app is
- * opened again (or the phone restarts: BootReceiver).
+ * Keeps the server on 127.0.0.1:8770 answering the watch while the app is in the background (a foreground service
+ * with a quiet notification). Stopped from the notification or the page, it stays off (also after a phone restart)
+ * until started again on the page.
  */
 class ServerService : Service() {
     companion object {
@@ -25,12 +23,23 @@ class ServerService : Service() {
         @Volatile var running = false
             private set
 
+        private fun prefs(ctx: Context) = ctx.getSharedPreferences("app", Context.MODE_PRIVATE)
+
+        /** false once the user has stopped it */
+        fun wanted(ctx: Context) = !prefs(ctx).getBoolean("stopped", false)
+
+        fun stop(ctx: Context) {
+            prefs(ctx).edit().putBoolean("stopped", true).apply()
+            running = false // the watch is turned away at once, before onDestroy
+            ctx.stopService(Intent(ctx, ServerService::class.java))
+        }
+
         fun start(ctx: Context) {
+            prefs(ctx).edit().putBoolean("stopped", false).apply()
             ctx.startForegroundService(Intent(ctx, ServerService::class.java))
         }
     }
 
-    private var server: HttpServer? = null
     private var error: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -38,29 +47,24 @@ class ServerService : Service() {
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Watch map server", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Map server", NotificationManager.IMPORTANCE_LOW))
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(1, notification(""), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(1, notification(""))
         }
-        val core = Core.get(this)
-        Core.onStatus = { nm.notify(1, notification(it)) }
-        try {
-            server = HttpServer(Core.PORT, core::handle) { Log.d("InstinctMap", it) }.also { it.start() }
-            running = true
-        } catch (e: Exception) {
-            error = "port ${Core.PORT} is taken: ${e.message}"
-            nm.notify(1, notification(""))
-        }
-        core.warm.start()
-        core.warm.poke()
+        Core.onStatus = { if (running) nm.notify(1, notification(it)) }
+        running = true
+        error = Core.listen(this)
+        if (error != null) running = false
+        nm.notify(1, notification(Core.get(this).warm.status))
+        Core.get(this).warm.poke()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            stop(this)
             return START_NOT_STICKY
         }
         return START_STICKY
@@ -69,8 +73,7 @@ class ServerService : Service() {
     override fun onDestroy() {
         running = false
         Core.onStatus = {}
-        server?.stop()
-        Core.get(this).warm.stop()
+        Core.closeIfIdle(this)
         super.onDestroy()
     }
 
@@ -81,7 +84,7 @@ class ServerService : Service() {
         )
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_dialog_map)
-            .setContentTitle(error ?: "Map server for the watch is on")
+            .setContentTitle(error ?: "Map server is on")
             .setContentText(status.ifEmpty { "127.0.0.1:${Core.PORT}" })
             .setStyle(Notification.BigTextStyle().bigText(status.ifEmpty { "127.0.0.1:${Core.PORT}" }))
             .setContentIntent(open)

@@ -12,8 +12,12 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.view.View
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.widget.FrameLayout
+import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -24,7 +28,7 @@ import android.widget.Toast
 import app.instinctmap.core.Routes
 
 /**
- * The web manager (tile-origin's page, from the app's own server) in a WebView: routes, upload, the active
+ * The app's page (assets/index.html, from its own server) in a WebView: routes, upload, planning, the active
  * route, the 1-bit map as the watch sees it. GPX files shared to the app or opened with it are added and
  * made active.
  */
@@ -33,13 +37,20 @@ class MainActivity : Activity() {
     private var chooser: ValueCallback<Array<Uri>>? = null
     private val ui = Handler(Looper.getMainLooper())
     private val home = "http://127.0.0.1:${Core.PORT}/"
+    /** the page waiting for the location permission; Android shows one permission dialog at a time */
+    private var geo: Pair<String, GeolocationPermissions.Callback>? = null
+    private var askingNotifications = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        ServerService.start(this)
+        Core.activityOpen = true
+        if (ServerService.wanted(this)) ServerService.start(this)
+        Core.listen(this)?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
         web = WebView(this)
         val frame = FrameLayout(this) // a WebView ignores its own padding
         frame.addView(web)
+        frame.setBackgroundColor(getColor(R.color.bg)) // behind the system bars
+        web.setBackgroundColor(getColor(R.color.bg))
         setContentView(frame)
         if (Build.VERSION.SDK_INT >= 30) { // edge to edge (always from Android 15): keep the page clear of the bars
             frame.setOnApplyWindowInsetsListener { v, insets ->
@@ -50,6 +61,8 @@ class MainActivity : Activity() {
         }
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
+        web.settings.userAgentString += " InstinctMap/0.1" // the public tile servers ask apps to name themselves
+        web.addJavascriptInterface(Page(), "app")
         web.webViewClient = object : WebViewClient() {
             override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
                 if (req.isForMainFrame) ui.postDelayed({ view.loadUrl(home) }, 700) // the server is still starting
@@ -62,6 +75,13 @@ class MainActivity : Activity() {
             }
         }
         web.webChromeClient = object : WebChromeClient() {
+            override fun onGeolocationPermissionsShowPrompt(origin: String, cb: GeolocationPermissions.Callback) {
+                if (!home.startsWith(origin.trimEnd('/'))) return cb.invoke(origin, false, false)
+                if (hasLocation()) return cb.invoke(origin, true, false)
+                geo = origin to cb
+                if (!askingNotifications) askLocation()
+            }
+
             override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
                 chooser?.onReceiveValue(null)
                 chooser = cb
@@ -72,6 +92,7 @@ class MainActivity : Activity() {
             }
         }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            askingNotifications = true
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
         }
         askBatteryOnce()
@@ -79,9 +100,23 @@ class MainActivity : Activity() {
         handle(intent)
     }
 
+    override fun onDestroy() {
+        Core.activityOpen = false
+        Core.closeIfIdle(this)
+        super.onDestroy()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handle(intent)
+    }
+
+    @Deprecated("Activity without AndroidX")
+    override fun onBackPressed() {
+        web.evaluateJavascript("!!(window.onBack && window.onBack())") {
+            @Suppress("DEPRECATION")
+            if (it != "true") super.onBackPressed()
+        }
     }
 
     @Deprecated("Activity without AndroidX")
@@ -91,6 +126,49 @@ class MainActivity : Activity() {
             ?: data?.data?.let { arrayOf(it) }
         chooser?.onReceiveValue(if (resultCode == RESULT_OK) uris else null)
         chooser = null
+    }
+
+    /** what the page may ask of the app */
+    private inner class Page {
+        /** is the watch answered */
+        @JavascriptInterface
+        fun serving() = ServerService.running
+
+        @JavascriptInterface
+        fun serve(on: Boolean) = ui.post {
+            if (on) ServerService.start(this@MainActivity) else ServerService.stop(this@MainActivity)
+        }.let {}
+
+        /** planning a route: the map on the whole screen; a swipe from an edge shows the bars for a moment */
+        @JavascriptInterface
+        fun fullscreen(on: Boolean) = ui.post {
+            if (Build.VERSION.SDK_INT >= 30) {
+                val c = window.insetsController ?: return@post
+                c.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                if (on) c.hide(WindowInsets.Type.systemBars()) else c.show(WindowInsets.Type.systemBars())
+            } else {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = if (!on) 0 else View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            }
+        }.let {}
+    }
+
+    private fun hasLocation() =
+        checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun askLocation() = requestPermissions(
+        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 3)
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 2) {
+            askingNotifications = false
+            if (geo != null) askLocation()
+        } else if (requestCode == 3) {
+            geo?.let { (origin, cb) -> cb.invoke(origin, hasLocation(), false) }
+            geo = null
+        }
     }
 
     /** the server runs on while the phone may doze: once, the battery optimisation list, to take the app out of
@@ -134,7 +212,8 @@ class MainActivity : Activity() {
             }
             last?.let { core.routes.active = it; core.warm.poke() }
             ui.post {
-                Toast.makeText(this, msgs.joinToString("\n") + if (last != null) "\nActive: $last" else "", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, msgs.joinToString("\n") + (if (last != null) "\nActive: $last" else "") +
+                    (if (ServerService.running) "" else "\nThe map server is off"), Toast.LENGTH_LONG).show()
                 web.loadUrl(home)
             }
         }.start()

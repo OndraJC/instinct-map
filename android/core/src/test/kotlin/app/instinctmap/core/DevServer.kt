@@ -14,11 +14,11 @@ val imageIoDecoder = Decoder { bytes ->
 
 /**
  * The companion's server on this PC (./gradlew :core:devServer): the simulator's watch/build.sh (without -c)
- * talks to it as to the phone. DATA: its folder (default build/dev); PORT (8770); the page from tile-origin/static.
+ * talks to it as to the phone. DATA: its folder (default build/dev); PORT (8770); the app's page.
  */
 fun main() {
     val data = File(System.getenv("DATA") ?: "build/dev")
-    val page = File("../../tile-origin/static/index.html")
+    val page = File("../app/src/main/assets/index.html")
     val c = Companion(data, imageIoDecoder, { page.readBytes() }) { println("status: $it") }
     val port = (System.getenv("PORT") ?: "8770").toInt()
     HttpServer(port, c::handle) { println(it) }.start()

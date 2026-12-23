@@ -65,7 +65,8 @@ class RouteStore {
 
     function onResponse(code as Number, data) as Void {
         _busy = false;
-        var next = 60;
+        reached(code);
+        var next = netState == 0 ? 60 : 10;
         if (code == 200 && data instanceof Dictionary) {
             var c = data["c"];
             if (c instanceof Number) {

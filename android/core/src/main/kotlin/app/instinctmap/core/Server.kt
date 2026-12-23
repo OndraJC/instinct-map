@@ -22,13 +22,13 @@ class Response(val code: Int, val body: ByteArray, val type: String = "applicati
 
 /**
  * The companion: the same HTTP API as tile-origin/server.py, on 127.0.0.1 only. The watch reaches it through
- * Garmin Connect on the same phone (Connect IQ makeWebRequest to http://127.0.0.1:8770); the web manager is
- * server.py's page (static/index.html), from [page].
+ * Garmin Connect on the same phone (Connect IQ makeWebRequest to http://127.0.0.1:8770); the app's own page
+ * (app/src/main/assets/index.html), from [page].
  */
 class Companion(dataDir: File, decoder: Decoder, private val page: () -> ByteArray, onStatus: (String) -> Unit = {}) {
     val routes = Routes(File(dataDir, "data"))
     val tiles = Tiles(File(dataDir, "tiles"), decoder)
-    val warm = Warm(routes, tiles, onStatus)
+    val warm = Warm(routes, tiles, File(dataDir, "area.txt"), onStatus)
 
     fun handle(q: Request): Response = try {
         if (q.method == "POST") post(q) else get(q)
@@ -72,8 +72,23 @@ class Companion(dataDir: File, decoder: Decoder, private val page: () -> ByteArr
         if (q.path == "/api/routes") {
             return Response.json(200, mapOf(
                 "routes" to routes.list(), "source" to Tiles.SOURCE, "method" to Tiles.METHOD,
-                "tile" to Tiles.TILE, "zmax" to Tiles.ZMAX, "status" to warm.status,
+                "tile" to Tiles.TILE, "zmax" to Tiles.ZMAX, "status" to warm.status, "area" to warm.hasArea,
             ))
+        }
+        if (q.path == "/api/preload") {
+            fun n(k: String) = p.getValue(k).toInt()
+            val z = n("z")
+            require(z in 11..Tiles.ZMAX) { "zoom" }
+            return Response.json(200, warm.outline(z, n("x0"), n("y0"), n("x1"), n("y1")))
+        }
+        if (q.path == "/api/area") { // how many tiles a download would be
+            val lat = p.getValue("lat").toDouble()
+            val lon = p.getValue("lon").toDouble()
+            require(lat in -85.0..85.0 && lon in -180.0..180.0) { "bad area" }
+            return Response.json(200, mapOf("tiles" to Warm.areaCount(lat, lon)))
+        }
+        if (q.path == "/api/track") {
+            return Response.json(200, mapOf("latlons" to routes.track(Routes.safeName(p["name"])).map { listOf(it[0], it[1]) }))
         }
         if (q.path == "/api/route") {
             val r = routes.route(Routes.safeName(p["name"]))
@@ -92,6 +107,7 @@ class Companion(dataDir: File, decoder: Decoder, private val page: () -> ByteArr
             "/api/routes" -> routes.add(Routes.safeName(p["name"]), q.body)
             "/api/active" -> routes.active = p["name"]?.ifEmpty { null }?.let { Routes.safeName(it) }
             "/api/delete" -> routes.delete(Routes.safeName(p["name"]))
+            "/api/area" -> warm.setArea(p["lat"]?.let { it.toDouble() to p.getValue("lon").toDouble() }) // none: stop
             else -> return Response.json(404, mapOf("error" to "not found"))
         }
         warm.poke()
@@ -102,7 +118,7 @@ class Companion(dataDir: File, decoder: Decoder, private val page: () -> ByteArr
 /** A minimal HTTP/1.1 server (keep-alive, Content-Length bodies): enough for Garmin Connect and a WebView. */
 class HttpServer(private val port: Int, private val handler: (Request) -> Response, private val log: (String) -> Unit = {}) {
     private var socket: ServerSocket? = null
-    private val pool = Executors.newFixedThreadPool(8) { r -> Thread(r, "http").apply { isDaemon = true } }
+    private val pool = Executors.newCachedThreadPool { r -> Thread(r, "http").apply { isDaemon = true } }
 
     /** throws when the port is taken */
     fun start() {

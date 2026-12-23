@@ -6,6 +6,36 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CoreTest {
+    @Test fun tilesAreKeptForAMonth() {
+        val dir = java.nio.file.Files.createTempDirectory("tiles").toFile()
+        var fetches = 0
+        var online = true
+        val tiles = Tiles(dir, { null }, {
+            fetches++
+            if (!online) throw SourceUnavailable("no signal")
+            byteArrayOf(fetches.toByte())
+        })
+        val get = { tiles.sourceBytes(14, 8800, 5500)[0].toInt() }
+        assertEquals(1, get())
+        assertEquals(1, get()) // used again
+        assertEquals(1, fetches)
+        val file = File(dir, "otm/14/8800/5500.img")
+        file.setLastModified(System.currentTimeMillis() - Tiles.MAX_AGE_MS - 1000)
+        assertTrue(!tiles.hasSource(14, 8800, 5500)) // obsolete: the downloads fetch it again
+        online = false
+        org.junit.Assert.assertThrows(SourceUnavailable::class.java) { get() } // a month old: not served
+        online = true
+        assertEquals(3, get())
+        file.setLastModified(System.currentTimeMillis() - Tiles.MAX_AGE_MS - 1000)
+        tiles.purge()
+        assertTrue(!file.exists() && !file.parentFile.exists() && dir.exists())
+        dir.deleteRecursively()
+    }
+
+    @Test fun areaDownloadIsAboutTwentyMegabytes() {
+        for (lat in listOf(46.4, 50.1)) assertTrue(Warm.areaCount(lat, 14.4) in 700..1100)
+    }
+
     @Test fun fontRow() {
         val row = BooleanArray(128)
         for (i in 0 until 20) row[i] = true // 20 black: no glyph for that run, 16 and the rest in a literal

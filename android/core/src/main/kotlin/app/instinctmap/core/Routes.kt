@@ -57,6 +57,9 @@ class Routes(private val dir: File) {
         }
 
     /** the route with a plan of n steps (the watch asks for rn=8: fewer turns of the map) */
+    /** every point of the file, for editing */
+    fun track(name: String): List<DoubleArray> = Gpx.parse(File(routes, safeName(name)).readBytes()).second
+
     @Synchronized
     fun route(name: String, n: Int = Rotation.ROT_N): Route {
         val f = File(routes, safeName(name))

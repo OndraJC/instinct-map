@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instinct Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  /* the colour theme: only these variables */
+  /* Material 3, a green ("Forest") scheme; --bg also in res/values/colors.xml */
+  :root { --bg: #f7fbf1; --surface: #ebefe5; --fg: #181d17; --muted: #5a6155; --line: #d3d9cc;
+          --accent: #386a20; --on-accent: #ffffff; --radius: 20px; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #10140f; --surface: #1d211b; --fg: #e0e4da; --muted: #a2a99b; --line: #343a31;
+            --accent: #9cd67d; --on-accent: #0c3900; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg);
+         display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+  header div { flex: 1; min-width: 0; }
+  #server { min-height: 30px; padding: 2px 12px; margin: 2px 0; font-size: 13px; }
+  #server::before { content: '●'; margin-right: 6px; color: #2e9b47; }
+  #server.off { border-color: #c0392b; }
+  #server.off::before { content: '○'; color: #c0392b; }
+  h1 { font-size: 19px; margin: 0; }
+  .muted { color: var(--muted); font-size: 12px; }
+  button, .button { font: inherit; font-weight: 600; padding: 7px 14px; border: 1px solid var(--line);
+                    background: transparent; color: var(--fg); border-radius: 999px; cursor: pointer; }
+  .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  button:disabled { opacity: 0.4; }
+  #map { flex: 1; min-height: 240px; background: #fff; -webkit-user-select: none; user-select: none; }
+  .bw .leaflet-tile { image-rendering: pixelated; }
+  footer { font-size: 11px; color: var(--muted); padding: 4px 14px; text-align: center; }
+  footer a { color: inherit; }
+  #panel { max-height: 34vh; overflow: auto; padding: 4px 12px 10px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+       margin-bottom: 8px; cursor: pointer; }
+  li.active { border-color: var(--accent); border-width: 2px; }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  .hint { text-align: center; margin: 4px 0; }
+  .center { text-align: center; margin-bottom: 8px; }
+  .card { padding: 12px; margin-bottom: 8px; background: var(--surface); border-radius: var(--radius); }
+  body.planning header, body.planning #panel { display: none; }
+  body.planning #base { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; pointer-events: none; }
+  body.planning #strip { background: #ffffffc8; color: #333; border-radius: 12px 12px 0 0; }
+  body.planning footer { padding: 2px 8px 3px; font-size: 9px; color: #333; }
+  body.planning footer a { pointer-events: auto; }
+  #plan { padding: 0 8px 8px; text-align: center; }
+  #plan > * { pointer-events: auto; }
+  #planInfo, #plan button { box-shadow: 0 1px 5px #0006; }
+  #planInfo { display: inline-block; padding: 4px 12px; margin-bottom: 8px; border-radius: 999px;
+              background: var(--surface); font-size: 13px; }
+  #plan .row { justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  #plan button { background: var(--surface); padding: 10px 16px; }
+  #plan button.primary, #plan button.on { background: var(--accent); color: var(--on-accent); }
+  dialog { border: 0; border-radius: var(--radius); background: var(--surface); color: var(--fg); padding: 18px;
+           width: min(88vw, 360px); margin: 8vh auto auto; } /* above the keyboard */
+  dialog::backdrop { background: #0008; }
+  dialog input { width: 100%; margin-top: 10px; font: inherit; padding: 9px 12px; color: var(--fg);
+                 background: var(--bg); border: 1px solid var(--line); border-radius: 999px; }
+  dialog .row { justify-content: flex-end; margin-top: 14px; }
+  .leaflet-bottom.leaflet-left { margin-bottom: 0; }
+  body.planning .leaflet-bottom.leaflet-left { display: none; }
+  #profile { padding: 5px 10px 0; font-size: 12px; }
+  #profile svg { display: block; width: 100%; height: 56px; }
+  #profile div { display: flex; justify-content: space-between; }
+  .locate { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 4px; background: #fff; color: #1b1c1a;
+            font-size: 20px; line-height: 34px; }
+  .leaflet-bar .locate { border-radius: 4px; }
+  .menu { display: flex; gap: 8px; }
+  .menu button { color: #1b1c1a; white-space: nowrap; }
+  .leaflet-popup-content { margin: 10px; width: max-content !important; }
+  #plan input { flex: 1; min-width: 0; font: inherit; padding: 7px 12px; color: var(--fg); background: var(--bg);
+                border: 1px solid var(--line); border-radius: 999px; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Instinct Map</h1><button id="server" hidden></button><div class="muted" id="info"></div></div>
+  <label class="button primary">Add GPX<input type="file" id="file" accept=".gpx" multiple hidden></label>
+</header>
+<div id="map"></div>
+<div id="base">
+<div id="plan" hidden>
+  <div id="planInfo"></div>
+  <div class="row"><button id="follow"></button><button id="reverse">Reverse</button></div>
+  <div class="row"><button id="cancel">Cancel</button><button id="undo">Undo</button><button id="redo">Redo</button>
+    <button id="save" class="primary">Save</button></div>
+</div>
+<div id="strip">
+  <div id="profile" hidden><div><b id="climb"></b><span id="heights"></span></div>
+    <svg viewBox="0 0 300 56" preserveAspectRatio="none"><path id="ground" fill="#386a2055" stroke="#386a20"
+      stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>
+  <footer id="credit"></footer>
+</div>
+</div>
+<div id="panel">
+  <div class="center"><button id="new">Plan a route</button> <button id="area" hidden></button></div>
+  <div id="choice" class="card" hidden>
+    <b>Download the map 20 km around <span id="where"></span></b>
+    <div class="muted">Overview to 20 km, close-up detail to 6 km.</div>
+    <div class="muted">Wi-Fi recommended. It continues where it stopped.</div>
+    <div class="row"><button id="go" class="primary"></button><button id="nope">Cancel</button></div>
+  </div>
+  <ul id="routes"></ul>
+  <p class="muted hint">Long-press the map to start a route there.</p>
+</div>
+<dialog id="saveDialog">
+  <b>Save the route</b>
+  <div class="muted" id="saveInfo"></div>
+  <input id="planName" maxlength="60" placeholder="Route name">
+  <div class="row"><button id="back">Back</button><button id="copy" hidden>Save copy</button>
+    <button id="ok" class="primary">Save</button></div>
+</dialog>
+<script>
+const WORLD = 2 ** 28; // Web Mercator pixels at zoom 20
+const $ = id => document.getElementById(id);
+let meta = {}, layers = [], plan = null; // plan: the points while a route is being planned
+let undone = [], past = [];
+const map = L.map('map', { zoomSnap: 1, attributionControl: false }).setView([50.08, 14.42], 13);
+const planLayer = L.layerGroup().addTo(map);
+const tileLayer = L.layerGroup().addTo(map); // outlines of the tiles being downloaded
+
+function worldToLatLng([x, y]) {
+  const lon = x / WORLD * 360 - 180;
+  const n = Math.PI - 2 * Math.PI * y / WORLD;
+  return [180 / Math.PI * Math.atan(Math.sinh(n)), lon];
+}
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+
+function clearRoute() {
+  layers.forEach(l => l.remove());
+  layers = [];
+}
+
+async function show(name) {
+  const r = await api('/api/route?name=' + encodeURIComponent(name));
+  if (plan) return;
+  clearRoute();
+  const line = L.polyline(r.latlons, { color: '#2a5bd7', weight: 3, opacity: 0.6 }).addTo(map);
+  const dots = r.watch.map(p => L.circleMarker(worldToLatLng(p), { radius: 2, color: '#d00', weight: 1 }));
+  layers = [line, L.layerGroup(dots).addTo(map)];
+  map.invalidateSize(); // the list under the map may just have changed its height
+  map.fitBounds(line.getBounds(), { maxZoom: 15, padding: [20, 20] });
+}
+
+// the map types; only OpenTopoMap (and the watch's view of it) is what the watch gets and what is downloaded
+function mapTypes() {
+  const a = (url, text) => `<a href="${url}">${text}</a>`;
+  const osm = 'Map data © ' + a('https://www.openstreetmap.org/copyright', 'OpenStreetMap') + ' contributors';
+  const otm = `${osm}, SRTM · Map style © ${a('https://opentopomap.org', 'OpenTopoMap')} (`
+    + a('https://creativecommons.org/licenses/by-sa/3.0/', 'CC-BY-SA') + ')';
+  const layer = (url, credit, opt) => L.tileLayer(url, { minZoom: 3, maxZoom: 19, maxNativeZoom: 19, credit, ...opt })
+    .on('tileerror', e => { // not left white: again, a little later each time
+      const n = e.tile.tries = (e.tile.tries || 0) + 1, src = e.tile.src.split('?')[0];
+      if (n <= 6) setTimeout(() => e.tile.src = src + '?again=' + n, 1000 * n);
+    });
+  const bases = {
+    'Topographic': layer('/src/{z}/{x}/{y}', otm, { maxNativeZoom: meta.zmax }),
+    'Watch (1-bit)': layer('/tile/{z}/{x}/{y}.png', otm,
+      { tileSize: meta.tile, maxNativeZoom: meta.zmax, className: 'bw' }),
+    'Street': layer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', osm),
+    'Cycling': layer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',
+      `${osm} · Map style © ${a('https://www.cyclosm.org', 'CyclOSM')}, hosted by OpenStreetMap France`),
+  };
+  const trails = { 'Hiking trails': L.tileLayer('https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png',
+    { maxZoom: 19, maxNativeZoom: 18, credit: 'Trails © ' + a('https://hiking.waymarkedtrails.org', 'Waymarked Trails') }) };
+  const credit = () => {
+    const on = [...Object.values(bases), ...Object.values(trails)].filter(l => map.hasLayer(l));
+    $('credit').innerHTML = on.map(l => l.options.credit).join(' · ');
+  };
+  refresh.tiles = bases[localStorage.getItem('layer')] || bases['Topographic'];
+  refresh.tiles.addTo(map);
+  if (localStorage.getItem('trails')) trails['Hiking trails'].addTo(map);
+  L.control.layers(bases, trails).addTo(map);
+  map.on('baselayerchange', e => { localStorage.setItem('layer', e.name); credit(); });
+  map.on('overlayadd', () => { localStorage.setItem('trails', '1'); credit(); });
+  map.on('overlayremove', () => { localStorage.removeItem('trails'); credit(); });
+  credit();
+}
+
+L.control.scale({ imperial: false }).addTo(map);
+const here = L.control({ position: 'topleft' });
+here.onAdd = () => {
+  const d = L.DomUtil.create('div', 'leaflet-bar'), b = L.DomUtil.create('button', 'locate', d);
+  b.textContent = '◎';
+  b.title = 'My location';
+  L.DomEvent.disableClickPropagation(d);
+  b.onclick = () => position(at => at ? map.setView(at, Math.max(map.getZoom(), 14)) : alert('No location yet'));
+  return d;
+};
+here.addTo(map);
+
+// no active route: the map around the phone
+function locate() {
+  if (!navigator.geolocation) return;
+  let moved = false;
+  map.once('mousedown zoomstart', () => moved = true);
+  position(here => {
+    if (here && !moved && !plan) map.setView(here, 14);
+  });
+}
+
+let dot = null;
+function position(done) {
+  if (!navigator.geolocation) return done(null);
+  navigator.geolocation.getCurrentPosition(p => {
+    const here = L.latLng(p.coords.latitude, p.coords.longitude);
+    if (dot) dot.setLatLng(here);
+    else dot = L.circleMarker(here, { radius: 7, color: '#fff', weight: 2, fillColor: '#1a73e8', fillOpacity: 1,
+      interactive: false }).addTo(map);
+    done(here);
+  }, () => done(null), { timeout: 15000, maximumAge: 600000 });
+}
+
+// ---- the tiles being downloaded: filled green on the phone, blue outline still to come ----
+const busy = () => /^(pre-load|downloading)/.test(meta.status || '');
+async function outlines() {
+  if (!busy() || plan) return tileLayer.clearLayers();
+  const [lo, hi] = meta.routes.some(r => r.active) ? [14, 16] : [13, 15]; // Warm.ZOOMS, AREA_ZOOMS
+  const z = Math.max(lo, Math.min(hi, map.getZoom() + 3)), n = 2 ** z, b = map.getBounds();
+  const tx = lon => Math.floor((lon + 180) / 360 * n);
+  const ty = lat => Math.floor((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n);
+  const r = await api(`/api/preload?z=${z}&x0=${tx(b.getWest())}&x1=${tx(b.getEast())}&y0=${ty(b.getNorth())}&y1=${ty(b.getSouth())}`);
+  const lon = x => x / n * 360 - 180;
+  const lat = y => 180 / Math.PI * Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n)));
+  tileLayer.clearLayers();
+  for (const [list, color, fillOpacity] of [[r.todo, '#1a237e', 0], [r.done, '#1b5e20', 0.35]])
+    for (let i = 0; i < list.length; i += 2) {
+      const x = list[i], y = list[i + 1];
+      L.rectangle([[lat(y + 1), lon(x)], [lat(y), lon(x + 1)]],
+        { color, weight: 1, fillOpacity, interactive: false }).addTo(tileLayer);
+    }
+}
+map.on('moveend', () => outlines());
+
+async function refresh() {
+  meta = await api('/api/routes');
+  // follow the pre-load: while it runs, and until it has picked up a newly active route
+  const act = meta.routes.find(r => r.active), st = meta.status || '';
+  $('info').textContent = st;
+  $('area').hidden = !!act || !$('choice').hidden;
+  $('area').textContent = meta.area ? 'Stop the download' : 'Download 20 km around';
+  clearTimeout(refresh.timer);
+  if (meta.status !== undefined && (busy() || meta.area || (act && !st.includes(act.name))))
+    refresh.timer = setTimeout(refresh, 3000);
+  if (!refresh.tiles) mapTypes();
+  const ul = $('routes');
+  ul.innerHTML = '';
+  for (const r of meta.routes) {
+    const li = document.createElement('li');
+    li.className = r.active ? 'active' : '';
+    li.innerHTML = `<b></b> <span class="muted"></span><div class="row"></div>`;
+    li.querySelector('b').textContent = r.title || r.name;
+    li.querySelector('span').textContent = r.error ? r.error : `${r.km} km${r.active ? ' · active on the watch' : ''}`;
+    const row = li.querySelector('.row');
+    const btn = (label, cls, fn) => { const b = document.createElement('button'); b.textContent = label;
+      b.className = cls; b.onclick = async e => { e.stopPropagation(); await fn(); refresh(); }; row.append(b); };
+    btn(r.active ? 'Deactivate' : 'Make active', r.active ? '' : 'primary',
+      () => api('/api/active?name=' + (r.active ? '' : encodeURIComponent(r.name)), { method: 'POST' }));
+    if (!r.error) btn('Edit', '', () => edit(r));
+    btn('Delete', '', async () => {
+      if (!confirm('Delete ' + (r.title || r.name) + '?')) return;
+      await api('/api/delete?name=' + encodeURIComponent(r.name), { method: 'POST' });
+      clearRoute();
+    });
+    li.onclick = () => show(r.name);
+    ul.append(li);
+  }
+  if (!refresh.shown) { refresh.shown = true; if (act) await show(act.name); else locate(); }
+  outlines();
+}
+
+// ---- the area download (no active route) ----
+let centre = null;
+function choice(on) {
+  $('choice').hidden = !on;
+  $('area').hidden = on;
+  $('panel').scrollTop = 0;
+  map.invalidateSize();
+}
+$('area').onclick = () => {
+  if (meta.area) return api('/api/area', { method: 'POST' }).then(refresh);
+  $('area').disabled = true;
+  position(async here => {
+    $('area').disabled = false;
+    centre = here || map.getCenter().wrap();
+    $('where').textContent = here ? 'you' : 'the map centre';
+    const n = (await api(`/api/area?lat=${centre.lat}&lon=${centre.lng}`)).tiles;
+    // paced by Warm.kt to some 25 tiles a second; 21 kB a tile
+    $('go').textContent = `Download, under a minute, ${Math.round(n * 0.021)} MB`;
+    choice(true);
+    $('choice').scrollIntoView();
+  });
+};
+$('go').onclick = async () => {
+  await api(`/api/area?lat=${centre.lat}&lon=${centre.lng}`, { method: 'POST' });
+  choice(false);
+  map.setView(centre, 11);
+  refresh();
+};
+$('nope').onclick = () => choice(false);
+
+// ---- planning, full screen: a tap adds a point, a point is dragged to move it and tapped for its menu ----
+// Follow paths: each leg is asked of BRouter (brouter.de); a straight line where it finds no way, or only one
+// much longer than the straight line. The button chooses it for the points placed next: a point keeps in
+// .direct whether the leg to it is a straight line.
+let follow = true;
+// .keep: the leg to this point as it was in the route being edited, used while both of its ends stay put
+const point = (p, direct, keep = p.keep) => Object.assign(L.latLng(p.lat, p.lng), { direct, keep });
+const kept = (a, b) => b.keep?.from === id(a) && b.keep.to === id(b) ? b.keep.way
+  : a.keep?.from === id(b) && a.keep.to === id(a) ? [...a.keep.way].reverse() : null; // reversed
+const legs = new Map(); // "a|b" -> promise while asked, then the points (null: straight)
+const id = p => p.lng.toFixed(5) + ',' + p.lat.toFixed(5);
+function leg(a, b) {
+  const was = kept(a, b);
+  if (was) return was;
+  if (b.direct) return [a, b];
+  const key = id(a) + '|' + id(b);
+  if (!legs.has(key)) {
+    const straight = map.distance(a, b);
+    legs.set(key, fetch(`https://brouter.de/brouter?lonlats=${key}&profile=hiking-mountain&alternativeidx=0&format=geojson`,
+      { signal: AbortSignal.timeout(15000) })
+      .then(r => r.text().then(t => ({ ok: r.ok, t })))
+      .then(({ ok, t }) => {
+        if (!ok) return null; // no way found
+        const way = JSON.parse(t).features[0].geometry.coordinates.map(c => L.latLng(c[1], c[0]));
+        // a point tapped beside a path is on it (no spur there and back); one far from any is kept
+        if (map.distance(a, way[0]) > 150) way.unshift(a);
+        if (map.distance(b, way[way.length - 1]) > 150) way.push(b);
+        return length(way) > 1.8 * straight + 200 ? null : way;
+      })
+      .then(way => { legs.set(key, way); if (plan) drawPlan(); },
+        () => { legs.delete(key); $('planInfo').textContent = 'No signal for following paths: straight lines'; }));
+  }
+  const way = legs.get(key);
+  return Array.isArray(way) ? way : [a, b];
+}
+// a leg of the given points, kept as it is
+const piece = way => ({ from: id(way[0]), to: id(way[way.length - 1]), way });
+
+// a point put on the line between point i and the next, without changing the line's shape
+function insert(i, at) {
+  const way = parts()[i].way;
+  let best = 0;
+  for (let k = 1; k < way.length; k++) if (map.distance(way[k], at) < map.distance(way[best], at)) best = k;
+  const to = plan[i + 1], on = way.length > 2 && best > 0 && best < way.length - 1;
+  const mid = point(on ? way[best] : at, to.direct, on ? piece(way.slice(0, best + 1)) : undefined);
+  const end = point(to, to.direct, on ? piece(way.slice(best)) : undefined);
+  change([...plan.slice(0, i + 1), mid, end, ...plan.slice(i + 2)]);
+}
+
+// the legs as drawn: each starts where the one before ended; dashed where it is a straight line
+function parts() {
+  let end = null;
+  return plan.slice(1).map((b, i) => {
+    const way = [...leg(plan[i], b)];
+    const straight = way.length === 2 && way[0] === plan[i] && way[1] === b;
+    if (end && !end.equals(way[0])) way.unshift(end);
+    end = way[way.length - 1];
+    return { way, straight };
+  });
+}
+const path = () => plan.length < 2 ? [...plan] : parts().flatMap(l => l.way)
+  .filter((p, i, all) => !i || !p.equals(all[i - 1]));
+const asking = () => [...legs.values()].filter(v => v instanceof Promise);
+
+const length = p => p.reduce((s, q, i) => i ? s + map.distance(p[i - 1], q) : 0, 0);
+
+function change(next) { // every edit goes through here, for undo and redo
+  past.push(plan);
+  undone = [];
+  plan = next;
+  drawPlan();
+}
+
+function drawPlan() {
+  planLayer.clearLayers();
+  const way = path();
+  (plan.length > 1 ? parts() : []).forEach((l, i) => {
+    L.polyline(l.way, { color: l.straight ? '#1c4ed8' : '#d6336c', weight: 4, interactive: false,
+      dashArray: l.straight ? '2 9' : null }).addTo(planLayer);
+    // a tap on the line asks: a point in the middle of the route, or the route going on to here
+    const touch = L.polyline(l.way, { opacity: 0, weight: 18, bubblingMouseEvents: false }).addTo(planLayer);
+    touch.on('click', e => {
+      const menu = document.createElement('div');
+      menu.className = 'menu';
+      const item = (label, act) => { const b = document.createElement('button'); b.textContent = label;
+        b.onclick = () => { map.closePopup(); act(); }; menu.append(b); };
+      item('Insert point', () => insert(i, e.latlng.wrap()));
+      item('Go on to here', () => change([...plan, point(e.latlng.wrap(), !follow)]));
+      L.popup({ closeButton: false }).setLatLng(e.latlng).setContent(menu).openOn(map);
+    });
+  });
+  const moving = L.polyline([], { color: '#555', weight: 2, dashArray: '4 6', interactive: false }).addTo(planLayer);
+  plan.forEach((p, i) => {
+    const color = i === 0 ? '#2b8a3e' : i === plan.length - 1 ? '#c92a2a' : '#d6336c';
+    const m = L.marker(p, { draggable: true, icon: L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11],
+      html: `<div style="width:16px;height:16px;margin:3px;box-sizing:border-box;border-radius:50%;border:2px solid #fff;background:${color};box-shadow:0 0 3px #0008"></div>` }) });
+    m.on('drag', () => moving.setLatLngs([plan[i - 1], m.getLatLng(), plan[i + 1]].filter(Boolean)));
+    m.on('dragend', () => change(plan.map((q, k) => k === i ? point(m.getLatLng().wrap(), q.direct, undefined) : q)));
+    // a tap on a point asks: the route may come back to it (a round course), or it may go
+    const menu = document.createElement('div');
+    menu.className = 'menu';
+    const item = (label, next) => { const b = document.createElement('button'); b.textContent = label;
+      b.onclick = () => change(next()); menu.append(b); };
+    if (i !== plan.length - 1) item(i ? 'Come back here' : 'Finish here (loop)', () => [...plan, point(p, !follow, undefined)]);
+    item('Remove', () => plan.filter((_, k) => k !== i));
+    m.bindPopup(menu, { closeButton: false, offset: [0, -6] });
+    m.addTo(planLayer);
+  });
+  $('planInfo').textContent = plan.length
+    ? `${(length(way) / 1000).toFixed(2)} km · ${plan.length} point${plan.length > 1 ? 's' : ''}${asking().length ? ' · …' : ''}`
+    : 'Tap the map to set the start';
+  $('save').disabled = plan.length < 2;
+  $('reverse').disabled = plan.length < 2;
+  $('undo').disabled = !past.length;
+  $('redo').disabled = !undone.length;
+  $('follow').textContent = follow ? 'Next: follow paths' : 'Next: direct';
+  $('follow').classList.toggle('on', follow);
+  clearTimeout(profile.timer);
+  profile.timer = setTimeout(profile, 700);
+}
+
+// ---- the height profile (Open-Meteo, a 90 m terrain model): 100 samples along the route ----
+// the model's cells make stairs: a Gaussian along the route (sigma metres) takes them out, the ends stay put
+function smooth(h, step, sigma = 45) {
+  const s = sigma / step, r = Math.ceil(3 * s), n = h.length;
+  const at = k => k < 0 ? 2 * h[0] - h[Math.min(n - 1, -k)]
+    : k >= n ? 2 * h[n - 1] - h[Math.max(0, 2 * (n - 1) - k)] : h[k];
+  return h.map((_, k) => {
+    let sum = 0, weights = 0;
+    for (let j = -r; j <= r; j++) { const w = Math.exp(-0.5 * (j / s) ** 2); sum += w * at(k + j); weights += w; }
+    return sum / weights;
+  });
+}
+let climbed = '';
+async function profile() {
+  const way = plan ? path() : [];
+  if (way.length < 2) { climbed = ''; $('profile').hidden = true; return; }
+  if (asking().length) return; // drawPlan calls again when the legs are in
+  const at = way.reduce((d, p, i) => (d.push(i ? d[i - 1] + map.distance(way[i - 1], p) : 0), d), []);
+  const total = at[at.length - 1], samples = [];
+  for (let k = 0, i = 1; k < 100; k++) {
+    const d = total * k / 99;
+    while (i < way.length - 1 && at[i] < d) i++;
+    const f = at[i] > at[i - 1] ? Math.min(1, (d - at[i - 1]) / (at[i] - at[i - 1])) : 0, a = way[i - 1], b = way[i];
+    samples.push([a.lat + (b.lat - a.lat) * f, a.lng + (b.lng - a.lng) * f]);
+  }
+  const want = profile.want = (profile.want || 0) + 1;
+  let h;
+  try {
+    h = (await (await fetch('https://api.open-meteo.com/v1/elevation?latitude=' + samples.map(p => p[0].toFixed(5))
+      + '&longitude=' + samples.map(p => p[1].toFixed(5)), { signal: AbortSignal.timeout(15000) })).json()).elevation;
+    if (!h) throw 0;
+  } catch (e) {
+    h = null;
+  }
+  if (want !== profile.want || !plan) return;
+  $('profile').hidden = false;
+  if (!h) { climbed = ''; $('climb').textContent = 'No heights (no signal?)'; $('heights').textContent = ''; $('ground').removeAttribute('d'); return; }
+  const lowest = Math.min(...h), highest = Math.max(...h); // of the ground, not of the smoothed line
+  if (total > 0) h = smooth(h, total / 99);
+  let up = 0, down = 0, from = h[0]; // steps under 4 m are the model's noise
+  for (const v of h) if (Math.abs(v - from) >= 4) { if (v > from) up += v - from; else down += from - v; from = v; }
+  const lo = Math.min(...h), hi = Math.max(...h), span = Math.max(hi - lo, 50);
+  climbed = `↑ ${Math.round(up)} m  ↓ ${Math.round(down)} m`;
+  $('climb').textContent = climbed;
+  $('heights').textContent = `${Math.round(lowest)}–${Math.round(highest)} m · Open-Meteo`;
+  $('ground').setAttribute('d', 'M0,56 ' + h.map((v, k) => `L${(k * 300 / 99).toFixed(1)},${(52 - (v - lo) / span * 48).toFixed(1)}`).join(' ') + ' L300,56 Z');
+}
+
+function planning(on) {
+  $('plan').hidden = !on;
+  window.app?.fullscreen(on); // MainActivity: without the system bars
+  document.body.classList.toggle('planning', on);
+  map.doubleClickZoom[on ? 'disable' : 'enable']();
+  map.invalidateSize();
+}
+
+let editing = null; // the saved route being edited: {name, title}
+
+// a saved or imported route in the planner: up to 25 points along it to work with, its line kept between them
+async function edit(r) {
+  const track = (await api('/api/track?name=' + encodeURIComponent(r.name))).latlons.map(p => L.latLng(p[0], p[1]));
+  if (track.length < 2) return alert('Nothing to edit in this route');
+  const flat = track.map((p, k) => Object.assign(map.project(p, 16), { k }));
+  let at = flat;
+  for (let tolerance = 8; tolerance < 1e6 && (at === flat || at.length > 25); tolerance *= 1.5)
+    at = L.LineUtil.simplify(flat, tolerance);
+  startPlan();
+  editing = { name: r.name, title: r.title || r.name.replace(/\.gpx$/, '') };
+  plan = at.map((q, i) => point(track[q.k], false, i ? piece(track.slice(at[i - 1].k, q.k + 1)) : undefined));
+  map.fitBounds(L.latLngBounds(track), { padding: [40, 40] });
+  drawPlan();
+}
+
+function startPlan(first) {
+  editing = null;
+  clearRoute();
+  tileLayer.clearLayers();
+  plan = first ? [point(first, false)] : [];
+  past = first ? [[]] : [];
+  undone = [];
+  follow = true;
+  planning(true);
+  drawPlan();
+}
+
+function endPlan() {
+  plan = null;
+  editing = null;
+  map.closePopup();
+  planLayer.clearLayers();
+  planning(false);
+  profile();
+}
+
+map.on('contextmenu', e => { if (!plan) startPlan(e.latlng.wrap()); });
+map.on('click', e => { if (plan) change([...plan, point(e.latlng.wrap(), !follow)]); });
+$('new').onclick = () => startPlan();
+$('undo').onclick = () => { undone.push(plan); plan = past.pop(); drawPlan(); };
+$('redo').onclick = () => { past.push(plan); plan = undone.pop(); drawPlan(); };
+$('reverse').onclick = () => change([...plan].reverse() // a leg keeps its kind
+  .map((p, k) => point(p, k ? plan[plan.length - k].direct : false)));
+$('follow').onclick = () => {
+  follow = !follow;
+  drawPlan();
+};
+$('save').onclick = () => {
+  $('planName').value = editing ? editing.title : 'Route ' + new Date().toLocaleDateString('sv');
+  $('copy').hidden = !editing;
+  $('ok').textContent = editing ? 'Replace' : 'Save';
+  $('saveInfo').textContent = `${(length(path()) / 1000).toFixed(2)} km ${climbed}`;
+  $('saveDialog').showModal();
+};
+$('back').onclick = () => $('saveDialog').close();
+$('planName').onkeydown = e => { if (e.key === 'Enter') $('ok').click(); };
+$('cancel').onclick = () => {
+  if (editing ? past.length && !confirm('Discard the changes?') : plan.length > 2 && !confirm('Discard this route?')) return;
+  endPlan();
+  const act = meta.routes.find(r => r.active);
+  if (act) show(act.name);
+};
+// the phone's back button (MainActivity): leaves planning, not the app
+// the map server: shown, and started or stopped (also from its notification, hence the polling)
+function serverState(on = window.app.serving()) {
+  $('server').hidden = false;
+  $('server').textContent = on ? 'Map server on · Stop' : 'Map server off · Start';
+  $('server').classList.toggle('off', !on);
+}
+if (window.app?.serving) {
+  serverState();
+  setInterval(serverState, 1500);
+  $('server').onclick = () => {
+    const on = !window.app.serving();
+    window.app.serve(on);
+    serverState(on);
+  };
+}
+window.onBack = () => {
+  if (!plan) return false;
+  if ($('saveDialog').open) $('saveDialog').close(); else $('cancel').onclick();
+  return true;
+};
+async function save(replace) {
+  const title = $('planName').value.trim() || 'Route';
+  const base = title.replace(/[^\p{L}\p{M}\p{N}_ .()+-]/gu, '_').slice(0, 60);
+  const taken = new Set(meta.routes.map(r => r.name));
+  let name = replace ? editing.name : base + '.gpx';
+  let nr = '';
+  for (let i = 2; !replace && taken.has(name); i++) { nr = ' ' + i; name = `${base} ${i}.gpx`; }
+  const xml = (title + nr).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  $('ok').disabled = true;
+  path(); // ask for any leg still missing
+  await Promise.all(asking());
+  const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Instinct Map" '
+    + `xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${xml}</name><trkseg>`
+    + path().map(p => `<trkpt lat="${p.lat.toFixed(6)}" lon="${p.lng.toFixed(6)}"/>`).join('')
+    + '</trkseg></trk></gpx>\n';
+  try {
+    await api('/api/routes?name=' + encodeURIComponent(name), { method: 'POST', body: gpx });
+    await api('/api/active?name=' + encodeURIComponent(name), { method: 'POST' });
+  } catch (e) {
+    $('ok').disabled = false;
+    return alert('Not saved: ' + e.message);
+  }
+  $('ok').disabled = false;
+  $('saveDialog').close();
+  endPlan();
+  await refresh();
+  show(name);
+}
+$('ok').onclick = () => save(!!editing);
+$('copy').onclick = () => save(false);
+
+$('file').onchange = async e => {
+  for (const f of e.target.files) {
+    try {
+      const name = f.name.replace(/[^\p{L}\p{M}\p{N}_ .()+-]/gu, '_');
+      await api('/api/routes?name=' + encodeURIComponent(name), { method: 'POST', body: await f.text() });
+    } catch (err) {
+      alert(f.name + ': ' + err.message);
+    }
+  }
+  e.target.value = '';
+  refresh();
+};
+refresh();
+</script>
+</body>
+</html>

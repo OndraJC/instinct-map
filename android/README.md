@@ -41,7 +41,7 @@ was inspired by it, but shares no code with it.
    3 Solar and E 45 mm, so a release has one file per pair. `watch/build.sh -m` still builds one file per device.
 
 3. Garmin Connect must be installed and paired with the watch: it carries the watch's requests to the app.
-4. In the app: upload a GPX (or share one to the app from another app), make it active, wait for the map
+4. In the app: upload a GPX (or share one to the app from another app), or plan a route on the map, make it active, wait for the map
    along it to pre-load, then start Instinct Map on the watch.
 
 ## Build
@@ -68,19 +68,20 @@ switches the watch between the phone and your deployed backend.
 
 ## What the app does
 
-- **Server** (a foreground service, notification "Map server for the watch is on"; its Stop button ends it):
-  the same API as `tile-origin/server.py`, on 127.0.0.1 only. Starts with the app and after a phone restart.
-- **Screen**: the web manager page of `tile-origin/static/index.html` (the APK takes it from there at build
-  time): routes, upload, make active, delete; the colour map, or "1-bit (watch)" as the watch gets it.
+- **Map server** (a foreground service): the watch's API as in `tile-origin/server.py`, on 127.0.0.1 only. The
+  button under the title, and the notification's **Stop**, turn it off; it then stays off, also after a phone
+  restart, until you start it again. The watch says so ("Map server off"), and planning still works in the app.
+- **Screen** (`app/src/main/assets/index.html`): the routes, the map with a choice of map types, "1-bit (watch)"
+  as the watch gets it, and the active route.
+- **Planning**: long-press the map (or "Plan a route") and tap points. Each leg follows paths
+  ([BRouter](https://brouter.de)) or is direct; a height profile ([Open-Meteo](https://open-meteo.com)) shows
+  the climb. **Edit** opens a saved or imported route the same way: the original line is kept between the edit
+  points, so only the parts you change are routed again.
 - **Share / Open with**: a GPX file shared to the app or opened with it is added and made active.
-- **Pre-load**: when a route becomes active, every tile within 96 px of it at zoom 12–17, on each stretch's
-  rotation (the plan the watch asks for, 8 steps), is downloaded and converted, so the map works on the run
-  without a signal. Progress shows in the notification and on the page; a few hundred to a few thousand tiles
-  (tens of MB of mobile data the first time: better on Wi-Fi); failed tiles are tried again in 2 minutes. Not
-  pre-loaded: tiles away from the route (the map of a detour needs a signal, then stays cached). Please keep
+- **Pre-load**: the map along the active route (zooms 14-16) is downloaded and converted, so it works without a
+  signal; a button does the same for 20 km around you (about 20 MB). Please keep
   [OpenTopoMap's](https://opentopomap.org) load in mind: it is a free community service.
-- **Storage**: app data (`files/data/routes`, `files/tiles`). Tiles are never deleted automatically; Android's
-  "Clear storage" for the app removes them along with the routes.
+- **Storage**: app data. Tiles older than a month are deleted.
 
 Without a signal and with no tile on the phone, the watch gets 504 and keeps retrying.
 
