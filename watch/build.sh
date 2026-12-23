@@ -20,24 +20,35 @@
 #                               CF_ACCESS_CLIENT_SECRET  them no auth headers are sent)
 #                             They are written into a private temp dir, shredded on exit. A PRG built with a token
 #                             contains it: do not share it.
+#   watch/build.sh -e         the Connect IQ Store package of the Android-companion build (Instinct 2 only, release)
+#                             -> bin/InstinctMap.iq; -b -e the same as a beta app (its own app id, seen only by the
+#                             uploading account) -> bin/InstinctMap-beta.iq. KEY must be your own developer key: the
+#                             store takes updates only when signed with the key of the first upload.
 # KEY: signing key (PKCS#8 DER). Default: a key generated once in .keys/ (git-ignored).
 # OUT: output file (default bin/InstinctMap.prg).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here"
 sdk=$(cat ~/.Garmin/ConnectIQ/current-sdk.cfg)
-run=0; autoplay=0; release=(); cloud=0; phone=0
-while getopts "sarcm" o; do
+run=0; autoplay=0; release=(); cloud=0; phone=0; export=0; beta=0
+while getopts "sarcmeb" o; do
     case $o in
         s) run=1 ;;
         a) run=1; autoplay=1 ;;
         r) release=(-r) ;;
         c) cloud=1 ;;
         m) phone=1 ;;
+        e) export=1; release=(-r) ;;
+        b) beta=1 ;;
         *) exit 2 ;;
     esac
 done
 key=${KEY:-$here/.keys/dev.der}
+if [[ $export == 1 ]]; then
+    # no token and no demo code in a store package; the signing key is for good, so never the generated one
+    [[ $cloud == 0 && $autoplay == 0 && $run == 0 && $phone == 0 ]] || { echo "-e goes with -b only" >&2; exit 2; }
+    [[ -n ${KEY:-} && -f $KEY ]] || { echo "-e needs KEY=<your developer key, PKCS#8 DER>" >&2; exit 2; }
+fi
 if [[ ! -f $key ]]; then
     mkdir -p "$(dirname "$key")"
     openssl genrsa 4096 2>/dev/null | openssl pkcs8 -topk8 -inform PEM -outform DER -nocrypt -out "$key"
@@ -93,6 +104,24 @@ MC
     jungle="$jungle;$tmp/cloud.jungle"
 fi
 echo "Building InstinctMap ($([[ $cloud == 1 ]] && echo "$INSTINCT_API_BASE" || { [[ $phone == 1 ]] && echo 'Android companion'; } || echo 'local backend'))"
+if [[ $export == 1 ]]; then
+    out=${OUT:-bin/InstinctMap.iq}
+    if [[ $beta == 1 ]]; then
+        out=${OUT:-bin/InstinctMap-beta.iq}
+        etmp=$(mktemp -d); trap 'rm -rf "$etmp"' EXIT
+        sed 's/47b82b33-8779-4b4a-be68-eb28978e5407/c9d1f6a2-5b3e-4c8a-9a47-1e6d2b7f0a54/' manifest.xml >"$etmp/manifest.xml"
+        awk -v m="$etmp/manifest.xml" -v h="$here" '
+            /^project.manifest/ { print "project.manifest = " m; next }
+            /^base.sourcePath/ { n = split($3, a, ";"); s = ""; for (i = 1; i <= n; i++) s = s (i > 1 ? ";" : "") h "/" a[i]
+                                 print "base.sourcePath = " s; next }
+            { print }
+            END { print "base.resourcePath = " h "/resources" }' "$jungle" >"$etmp/beta.jungle"
+        jungle=$etmp/beta.jungle
+    fi
+    "$sdk/bin/monkeyc" -e -f "$jungle" -o "$out" -y "$key" -l 0 "${release[@]}"
+    echo "$out"
+    exit 0
+fi
 for dev in "${devices[@]}"; do
     [[ $phone == 1 ]] && out=${OUT:-bin/InstinctMap-phone-$dev.prg}
     [[ ${#devices[@]} -gt 1 ]] && echo "  $dev -> $out"

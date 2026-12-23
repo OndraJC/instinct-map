@@ -1,7 +1,8 @@
-# Privacy policy: Instinct Map companion (Android)
+# Privacy policy: Instinct Map (watch app and Android companion)
 
-Effective 23 December 2026. This policy covers the Android app "Instinct Map", distributed on Google Play and as an APK on this repository's releases page. The
-app is developed by OndraJC (github.com/OndraJC) as a free, open-source hobby project.
+Effective 23 December 2026. This policy covers the watch app "Instinct Map" (Garmin Connect IQ) and the Android app "Instinct Map",
+distributed on Google Play and as an APK on this repository's releases page. They are
+developed by OndraJC (github.com/OndraJC) as a free, open-source hobby project.
 
 ## Summary
 
@@ -9,6 +10,19 @@ app is developed by OndraJC (github.com/OndraJC) as a free, open-source hobby pr
 - Your routes stay on your phone. The developer receives no data from the app.
 - To show maps, the app downloads map tiles from **OpenTopoMap**. Those requests reveal which map area is being
   loaded, and your IP address, to OpenTopoMap.
+
+## The watch app
+
+- It uses the watch's **GPS** to show where you are on the map, and the **sensors** (heart rate) on the data page.
+- With Run, Walk or Bike it **records an activity** (position, time, heart rate and so on). The activity is saved on
+  the watch and syncs to your Garmin Connect account as any Garmin activity does, under Garmin's privacy policy.
+- It keeps the route and pieces of the map in the watch's storage.
+- It asks only the Android app on your phone (`127.0.0.1`, through Garmin Connect) for the route and the map. The
+  requests say which map tiles are wanted, so they reveal roughly where you are to that app, and through it to
+  OpenTopoMap when a tile has to be downloaded.
+- The developer receives nothing from the watch.
+
+The rest of this policy is about the Android app.
 
 ## What the app does
 
