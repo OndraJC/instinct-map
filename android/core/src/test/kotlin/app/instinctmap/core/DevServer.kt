@@ -19,7 +19,8 @@ val imageIoDecoder = Decoder { bytes ->
 fun main() {
     val data = File(System.getenv("DATA") ?: "build/dev")
     val page = File("../app/src/main/assets/index.html")
-    val c = Companion(data, imageIoDecoder, { page.readBytes() }) { println("status: $it") }
+    val c = Companion(data, imageIoDecoder, { page.readBytes() },
+        { name -> File(page.parentFile, name).takeIf { it.isFile }?.readBytes() }) { println("status: $it") }
     val port = (System.getenv("PORT") ?: "8770").toInt()
     HttpServer(port, c::handle) { println(it) }.start()
     c.warm.start()

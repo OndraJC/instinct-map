@@ -68,7 +68,8 @@ object Core {
     fun get(ctx: Context): Companion = instance ?: synchronized(this) {
         instance ?: run {
             val app = ctx.applicationContext
-            Companion(app.filesDir, decoder, { app.assets.open("index.html").use { it.readBytes() } }) { onStatus(it) }
+            Companion(app.filesDir, decoder, { app.assets.open("index.html").use { it.readBytes() } },
+                { name -> runCatching { app.assets.open(name).use { it.readBytes() } }.getOrNull() }) { onStatus(it) }
                 .also { instance = it }
         }
     }

@@ -63,8 +63,6 @@ your routes or tiles from it while the app is running. Devices on your Wi-Fi or 
   them to brouter.de.)
 - **api.open-meteo.com** (route planning): 100 positions along the planned route are sent to Open-Meteo to draw
   its height profile, with your IP address.
-- **unpkg.com**: the app's page loads the Leaflet map library from this public content delivery network. The
-  request contains your IP address and no route or location data.
 - **Garmin**: your watch talks to this app through Garmin's Connect app and Bluetooth. Garmin's own privacy
   policy covers what Garmin Connect does. This app sends nothing to Garmin.
 

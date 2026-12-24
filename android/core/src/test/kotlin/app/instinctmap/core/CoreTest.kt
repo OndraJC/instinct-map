@@ -117,6 +117,16 @@ class CoreTest {
         assertTrue(p.size in 3..300)
     }
 
+    @Test fun mapLibraryFromTheApp() {
+        val dir = java.nio.file.Files.createTempDirectory("companion").toFile()
+        val c = Companion(dir, imageIoDecoder, { "page".toByteArray() }, { if (it == "leaflet/leaflet.js") "js".toByteArray() else null })
+        fun get(path: String) = c.handle(Request("GET", path, emptyMap(), ByteArray(0)))
+        assertEquals("js", String(get("/leaflet/leaflet.js").body))
+        assertEquals(404, get("/leaflet/images/layers.png").code) // not there
+        assertTrue(get("/leaflet/../index.html").code != 200)
+        dir.deleteRecursively()
+    }
+
     @Test fun server() {
         val dir = java.nio.file.Files.createTempDirectory("companion").toFile()
         val c = Companion(dir, imageIoDecoder, { "page".toByteArray() })

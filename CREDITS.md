@@ -29,7 +29,7 @@ serves the watch over 127.0.0.1; it and the watch app share no code with them.
 | What | Where | Licence |
 |---|---|---|
 | [BRouter](https://github.com/abrensch/brouter) 1.7.11, Arndt Brenschede and contributors | `android/brouter/`, in the app (one change, see its README) | MIT, `android/brouter/src/main/resources/brouter/LICENSE` |
-| [Leaflet](https://leafletjs.com) 1.9.4, Volodymyr Agafonkin and contributors | the app's map view (loaded from unpkg.com) | BSD 2-Clause |
+| [Leaflet](https://leafletjs.com) 1.9.4, Volodymyr Agafonkin and contributors | the app's map view | BSD 2-Clause |
 | [Kotlin](https://kotlinlang.org) standard library, JetBrains | the app | Apache 2.0 |
 | [Gradle](https://gradle.org) wrapper | `android/gradlew` (build only) | Apache 2.0 |
 | [JUnit](https://junit.org/junit4/) 4 | tests only | EPL 1.0 |

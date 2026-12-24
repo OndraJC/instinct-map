@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Instinct Map</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="/leaflet/leaflet.css">
+<script src="/leaflet/leaflet.js"></script>
 <style>
   /* the colour theme: only these variables */
   /* Material 3, a green ("Forest") scheme; --bg also in res/values/colors.xml */
@@ -685,7 +685,7 @@ async function profile() {
   const lo = Math.min(...h), hi = Math.max(...h), span = Math.max(hi - lo, 50);
   climbed = `↑ ${Math.round(up)} m  ↓ ${Math.round(down)} m`;
   $('climb').textContent = climbed;
-  $('heights').textContent = `${Math.round(lowest)}–${Math.round(highest)} m · Open-Meteo`;
+  $('heights').textContent = `${Math.round(lowest)}–${Math.round(highest)} m`;
   $('ground').setAttribute('d', 'M0,56 ' + h.map((v, k) => `L${(k * 300 / 99).toFixed(1)},${(52 - (v - lo) / span * 48).toFixed(1)}`).join(' ') + ' L300,56 Z');
 }
 

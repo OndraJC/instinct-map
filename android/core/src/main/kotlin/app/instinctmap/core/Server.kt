@@ -23,9 +23,10 @@ class Response(val code: Int, val body: ByteArray, val type: String = "applicati
 /**
  * The companion: the watch's HTTP API and the app's own, on 127.0.0.1 only. The watch reaches it through
  * Garmin Connect on the same phone (Connect IQ makeWebRequest to http://127.0.0.1:8770); the app's own page
- * (app/src/main/assets/index.html), from [page].
+ * (app/src/main/assets/index.html), from [page], and the map library it uses (assets/leaflet/), from [asset].
  */
-class Companion(dataDir: File, decoder: Decoder, private val page: () -> ByteArray, onStatus: (String) -> Unit = {}) {
+class Companion(dataDir: File, decoder: Decoder, private val page: () -> ByteArray,
+                private val asset: (String) -> ByteArray? = { null }, onStatus: (String) -> Unit = {}) {
     val routes = Routes(File(dataDir, "data"))
     val tiles = Tiles(File(dataDir, "tiles"), decoder)
     val router = Router(File(dataDir, "paths"))
@@ -64,6 +65,12 @@ class Companion(dataDir: File, decoder: Decoder, private val page: () -> ByteArr
         }
         routes.lastWeb = System.currentTimeMillis()
         if (q.path == "/") return Response(200, page(), "text/html; charset=utf-8")
+        Regex("""/(leaflet/(?:leaflet\.(?:js|css)|images/[\w-]+\.png))""").matchEntire(q.path)?.let { m ->
+            val name = m.groupValues[1]
+            val type = when (name.substringAfterLast('.')) { "js" -> "text/javascript"; "css" -> "text/css"; else -> "image/png" }
+            val data = asset(name) ?: return Response.json(404, mapOf("error" to "not found"))
+            return Response(200, data, type)
+        }
         Regex("""/tile/(\d+)/(\d+)/(\d+)\.png""").matchEntire(q.path)?.let { m ->
             val (z, x, y) = m.destructured
             return Response(200, tiles.png(z.toInt(), x.toInt(), y.toInt()), "image/png")
