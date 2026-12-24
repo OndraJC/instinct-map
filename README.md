@@ -11,9 +11,12 @@ map turns so the route ahead points up. No account and no server: the phone does
 > (December 2026); the newest changes (faster map turns, planning on the phone) are tested in the simulator and
 > emulator only. Expect rough edges: no turn alerts, no off-route alerts, battery use not measured.
 
-![The app in the simulator, each pressed button marked: Run, the map before the start, a run through one 45° bend of the route-up map with tiles as slow as on the watch, the data page, zooming out from the menu, pause, save and the summary](docs/demo.gif)
+<p>
+  <img src="docs/demo.gif" width="56%" alt="The app in the simulator, each pressed button marked: Run, the map before the start, a run through one 45° bend of the route-up map with tiles as slow as on the watch, the data page, zooming out from the menu, pause, save and the summary">
+  <img src="docs/planning.gif" width="41.3%" alt="The Android app: planning a route around Lake Bled by tapping points, each leg following paths, with a height profile; closing the loop and saving it for the watch">
+</p>
 
-<img src="docs/android-companion.png" width="300" alt="The Android app: the routes and the active Lake Bled loop on the colour map, its map pre-loaded on the phone">
+On the left the watch (Connect IQ simulator), on the right route planning in the Android app (emulator).
 
 ## Get it
 
@@ -79,7 +82,7 @@ Breadcrumb apps inspired it, accepts donations too: [paypal.me/pauljohnston2025]
 Johnston's BreadcrumbDataField and breadcrumb-mobile. BRouter (`android/brouter/`) keeps its MIT licence.
 
 Not covered by this licence:
-- **Map images**: the map in `docs/demo.gif` and `docs/android-companion.png` is OpenTopoMap (map data ©
+- **Map images**: the map in `docs/demo.gif`, `docs/planning.gif` and `docs/android-companion.png` is OpenTopoMap (map data ©
   OpenStreetMap contributors, ODbL; map style © OpenTopoMap, CC-BY-SA). The same applies to the 1-bit tiles the
   app makes.
 - **The watch** in `docs/demo.gif` is the Instinct 2 device image of Garmin's Connect IQ simulator. Garmin and

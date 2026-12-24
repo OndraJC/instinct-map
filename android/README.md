@@ -19,7 +19,7 @@ The watch app is built against `http://127.0.0.1:8770` (`watch/build.sh -m`, fro
 `watch/source-local/Backend.mc`). Paul Johnston's Breadcrumb companion serves its tiles the same way (an HTTP
 server on the phone's 127.0.0.1, fetched with `makeWebRequest`).
 
-<img src="../docs/android-companion.png" width="300" alt="The app in the Android emulator: the routes, the active Lake Bled loop on the colour map, its map pre-loaded on the phone (805 tiles)">
+<img src="../docs/android-companion.png" width="300" alt="The app: a route around Lake Bled planned in it, active on the watch, its map pre-loaded on the phone">
 
 ## Build and install
 
