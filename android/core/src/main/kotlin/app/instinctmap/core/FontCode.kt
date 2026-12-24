@@ -1,7 +1,7 @@
 package app.instinctmap.core
 
 /**
- * 1-bit rows as map-font strings (tile-origin/fontcode.py; the glyphs: watch/tools/mapfont.py).
+ * 1-bit rows as map-font strings (the glyphs: watch/tools/mapfont.py).
  *   U+0100 + b  8 px literal, leftmost pixel = bit 7;  U+0200 + i / U+0300 + i  a white / black run of the i-th
  *   run length (runIndex: 8..16, then 24, 32, ... 128); U+0200 (8 white px) is also a blank row
  */
@@ -12,7 +12,7 @@ object FontCode {
     private const val RUN_MAX = 128 // must match mapfont.py
     private const val MIN_RUN = 8
     private const val RUN_STEP = 8
-    /** of the encoding (tile-origin/fontcode.py VERSION), in the tile cache's names: tiles for another font are not reused */
+    /** of the encoding (its version), in the tile cache's names: tiles for another font are not reused */
     const val VERSION = 2
 
     /** the longest run with a glyph of at most r px (r >= MIN_RUN): 8..16, then 24, 32, ... 128 (fontcode.run_glyph) */
@@ -48,6 +48,23 @@ object FontCode {
         }
         if (out.isEmpty()) out.append(WHITE.toChar())
         return out.toString()
+    }
+
+    /** encodeRow's string back into black[off until off + w] (which is all white) */
+    fun decodeRow(s: String, black: BooleanArray, off: Int, w: Int) {
+        var x = 0
+        for (ch in s) {
+            val c = ch.code
+            if (c < WHITE) {
+                for (i in 0 until 8) if (c shr (7 - i) and 1 != 0 && x + i < w) black[off + x + i] = true
+                x += 8
+            } else {
+                val k = c and 0xFF
+                val n = if (k <= RUN_STEP) k + MIN_RUN else (k - 6) * RUN_STEP // runIndex's inverse
+                if (c >= BLACK) for (i in x until minOf(x + n, w)) black[off + i] = true
+                x += n
+            }
+        }
     }
 
     /** rows -> CUT_N strings: string c holds rows c, c + n, ... joined with "\n" (fontcode.cut_rows) */

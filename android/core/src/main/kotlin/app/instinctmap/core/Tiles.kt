@@ -16,11 +16,11 @@ fun interface Decoder {
     fun decode(bytes: ByteArray): Convert.Rgb?
 }
 
-/** The source could not be reached (no signal): the watch gets 504 and retries, as from the Worker. */
+/** The source could not be reached (no signal): the watch gets 504 and retries. */
 class SourceUnavailable(msg: String) : IOException(msg)
 
 /**
- * Watch tiles from OpenTopoMap, as tile-origin/server.py with MAP_SOURCE=otm: source tiles kept on disk
+ * Watch tiles from OpenTopoMap: source tiles kept on disk
  * (dir/otm/z/x/y.img, empty = none there), converted tiles too (dir/out/.../z/x/y.txt, one map-font row a line).
  * Every tile is kept and used again for MAX_AGE_MS; then it is useless: not served, and deleted by [purge].
  * A converted tile is as old as the oldest source tile it was made from.
@@ -207,7 +207,14 @@ class Tiles(
         return rows
     }
 
-    /** the watch's format (f=c): {"t": [CUT_N strings]} */
+    /** the watch's format since the end of December 2026 (f=k, CellCode): {"t": [2 strings]} */
+    fun cellsJson(z: Int, x: Int, y: Int, r: Int, n: Int): String {
+        val black = BooleanArray(TILE * TILE)
+        rows(z, x, y, r, n).forEachIndexed { i, row -> FontCode.decodeRow(row, black, i * TILE, TILE) }
+        return Json.encode(mapOf("t" to CellCode.encode(black, TILE, TILE)))
+    }
+
+    /** the format before it (f=c): {"t": [CUT_N strings]} */
     fun cutJson(z: Int, x: Int, y: Int, r: Int, n: Int): String = Json.encode(mapOf("t" to FontCode.cut(rows(z, x, y, r, n))))
 
     /** the old format: {"t": all rows in one string, "n": the length of each row} */

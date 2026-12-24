@@ -62,7 +62,7 @@ object Json {
     }
 }
 
-/** A 1-bit greyscale PNG (white = 1): the web manager's view of a tile. */
+/** A 1-bit greyscale PNG (white = 1): the app's view of a tile. */
 object Png {
     fun oneBit(black: BooleanArray, w: Int, h: Int): ByteArray {
         val stride = (w + 7) / 8

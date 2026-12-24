@@ -1,21 +1,23 @@
 import Toybox.Lang;
 
-// Backend: API_BASE and API_HEADERS come from source-local/Backend.mc (tile-origin/run.sh on this PC, or the
-// Android companion android/ on the watch: build.sh -m), or with
-// build.sh -c from a file generated in a temp dir (INSTINCT_API_BASE and the Access service token).
+// Backend: API_BASE and API_HEADERS come from source-local/Backend.mc (android/build.sh -d on this PC, or the phone
+// companion android/ on the watch: build.sh -m).
 
-// Map tiles: TILE x TILE px on the Web Mercator pixel grid of each zoom (must match TILE in tile-origin/server.py).
+// Map tiles: TILE x TILE px on the Web Mercator pixel grid of each zoom (must match TILE in Tiles.kt).
 const TILE = 128;
 const TILE_CACHE = 12; // tiles kept in memory, ~2.1 KB each (1 bit per pixel)
 const TILE_REQUESTS = 2; // tile downloads in flight at once
-const RESPONSE_MEMORY = 14000; // free app memory needed to start a tile download (-403 below that)
-const STORAGE_MEMORY = 10000; // free app memory made before Prefetch deletes a tile in Storage, and before it
-// writes one plus 4 B per character of the tile (the simulator ran out of memory there at 6.8 KB free, and
-// writing a tile at over 10 KB)
+const RESPONSE_MEMORY = 10500; // free app memory needed to start a tile download (-403 when too little)
+const STORAGE_MEMORY = 6000; // free app memory made before Prefetch deletes a tile in Storage, and before it
+// writes one plus 2 B per character of the tile (1 B of text each, mostly)
+const BITMAP_MEMORY = 2500; // a tile's bitmap with its keys
+const DRAW_MEMORY = 9000; // free app memory made before a tile is read from Storage and drawn into its bitmap
 // drawText() puts this font's glyph row 1 px below y (measured in the simulator)
 const ROW_DY = -1;
-// tiles cut on the server into this many strings (f=c): a line break of the map font moves 5 px down
-const CUT_N = 5;
+// a tile is this many strings (f=k, CellCode.kt) of rows of cells CELL_H px high: a line break of the map
+// font moves 6 px down, so string c drawn from row c on paints every CUT_N-th row of cells
+const CUT_N = 2;
+const CELL_H = 3;
 
 const ZOOM_MIN = 11;
 const ZOOM_MAX = 17;
@@ -42,6 +44,16 @@ const ROUTE_TIE_M = 10;
 const ROUTE_UP_Y = 123;
 // a rotated tile failed with the server down: north up, the rotated tiles tried again after this long
 const ROT_RETRY_MS = 300000;
+// at a turn the map stays as it is until every tile of the turned screen is on the watch, at most this long
+const TURN_HOLD_MS = 6000;
+// ...the screen of a turn less than this far ahead is drawn in advance into one bitmap of NEXT x NEXT_H px
+// (TileCache.prepare), NEXT_AHEAD px of them above the screen
+const TURN_NEAR_M = 150;
+const NEXT = 192;
+const NEXT_H = 200;
+const NEXT_AHEAD = 20;
+const NEXT_MEMORY = 5000; // that bitmap
+const TEXT_MEMORY = 6500; // free app memory to read a tile from Storage and draw it into a bitmap there already
 
 const TRACK_MAX = 300; // breadcrumb points kept; halved when full
 const TRACK_STEP_M = 8; // a new breadcrumb point after this many metres

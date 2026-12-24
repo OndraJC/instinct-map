@@ -7,7 +7,7 @@ a 1-bit BufferedBitmap paints it; the font is the decoder. Every glyph is one pi
     U+0200 + i        a white run of RUNS[i] pixels (advance only, no ink; U+0200 is also a blank row)
     U+0300 + i        a black run of RUNS[i] pixels
 
-RUNS = 8..16, 24, 32, ... 128: the run lengths the encoders send (tile-origin/fontcode.py run_glyph), numbered without
+RUNS = 8..16, 24, 32, ... 128: the run lengths the encoders send (FontCode.kt runGlyph), numbered without
 gaps. The loaded font costs the watch ~7.6 bytes of app memory a glyph and ~13 bytes for each stretch of
 consecutive code points (simulator, 13 December 2026): these 300 glyphs in 3 stretches take 2.5 KB; U+0200 + n for
 every run 1..128 took 4.1 KB, the same runs numbered by their length (31 stretches) 2.8 KB. Literals 0 and 255 are
@@ -27,7 +27,7 @@ from PIL import Image
 LITERAL = 0x100
 WHITE = 0x200
 BLACK = 0x300
-RUN_MAX = 128  # = the tile size; must match tile-origin/fontcode.py
+RUN_MAX = 128  # = the tile size; must match FontCode.kt
 MIN_RUN = 8
 RUN_STEP = 8  # runs longer than 2 * RUN_STEP only in multiples of it (fontcode.run_glyph)
 RUNS = [n for n in range(MIN_RUN, RUN_MAX + 1) if n <= 2 * RUN_STEP or n % RUN_STEP == 0]  # = fontcode.RUNS

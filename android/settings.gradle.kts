@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "InstinctMapCompanion"
-include(":core", ":app")
+include(":brouter", ":core", ":app")

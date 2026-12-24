@@ -15,11 +15,11 @@ import org.w3c.dom.Element
 /** A point in Web Mercator pixels at zoom 20 (WORLD_Z). */
 data class P(val x: Int, val y: Int)
 
-/** GPX -> the route the watch draws: Web Mercator pixels at zoom 20, simplified. As tile-origin/gpx.py. */
+/** GPX -> the route the watch draws: Web Mercator pixels at zoom 20, simplified. */
 object Gpx {
     const val WORLD_Z = 20
     const val WORLD = (256L shl WORLD_Z).toDouble() // 2^28, fits a 32-bit Number on the watch
-    const val MAX_POINTS = 300 // as the Worker (worker/src/instinct/route.ts), before the ramp points
+    const val MAX_POINTS = 300 // before the ramp points
 
     fun project(lat: Double, lon: Double): DoubleArray {
         val x = (lon + 180.0) / 360.0 * WORLD

@@ -223,7 +223,7 @@ function script() as Array {
     ];
 }
 
-// route up: start, before and after the planned turns (a test route: prachov.gpx turns at points 11
+// route up: start, before and after the planned turns (demo route prachov.gpx turns at points 11
 // and 49), switched off, panning a turned map
 (:autoplay :aprot)
 function script() as Array {
@@ -260,8 +260,8 @@ function script() as Array {
 }
 
 // A presentation of the rotating map for a screen recording (build.sh -a show, the frames recorded from
-// outside): the local backend with a route of your own active
-// (written for bled-demo.gpx: a loop around Lake Bled, plan of 16 steps with its ramps). One run at 4 m/s along 550 m of it, from point 133: a
+// outside, docs/demo.gif): the dev server (android/build.sh -d) with bled-demo.gpx active (a loop
+// around Lake Bled, plan of 16 steps with its ramps). One run at 4 m/s along 550 m of it, from point 133: a
 // 135-degree bend (6 steps, points 137-144), then the turn back at a viewpoint (8 steps, points 148-156)
 (:autoplay :apshow)
 function script() as Array {
@@ -278,7 +278,7 @@ function script() as Array {
     ];
 }
 
-// The tour for the screen recording in ../docs/demo.gif (build.sh -a tour): the local backend (tile-origin/run.sh)
+// The tour for the screen recording in ../docs/demo.gif (build.sh -a tour): the dev server (android/build.sh -d)
 // with a route of your own active (written for trip-demo.gpx, a 62 km loop Bled - Bohinj - Bled, 8 rotation steps:
 // one 45-degree bend at point 48, rotation 5 to 6, between two straights), the app's Storage empty (the mode menu on
 // Run). The buttons are pressed in the simulator ("key", the recording script does it; the menu, a hold of UP, is
@@ -314,8 +314,8 @@ function script() as Array {
     ];
 }
 
-// A ride for a screen recording (build.sh -a ride): the local backend (tile-origin/run.sh) with a route of your own active
-// (written for trip-demo.gpx: Bled - Bohinj - Bled). 1.25 km at 7 m/s along the south shore of Lake Bohinj from point 124: the
+// A ride for a screen recording (build.sh -a ride): the dev server (android/build.sh -d) with trip-demo.gpx
+// active (Bled - Bohinj - Bled). 1.25 km at 7 m/s along the south shore of Lake Bohinj from point 124: the
 // route turns back at its west end (180 degrees in 8 steps, points 126-134) and the ride goes on 550 m back.
 (:autoplay :apride)
 function script() as Array {
@@ -332,8 +332,8 @@ function script() as Array {
     ];
 }
 
-// A long trip for the memory (build.sh -a trip): the local backend (tile-origin/run.sh) with a route of your own active
-// (written for trip-demo.gpx: 63.8 km by bike, Bled - Bohinj - Bled; 232 points + 58 ramp points). The whole loop at 50 m/s, memory
+// A long trip for the memory (build.sh -a trip): the dev server (android/build.sh -d) with trip-demo.gpx
+// active (63.8 km by bike, Bled - Bohinj - Bled; 232 points + 58 ramp points). The whole loop at 50 m/s, memory
 // logged every second (trace) and every 5 minutes (mem), a look at the data page, then Save.
 (:autoplay :aptrip)
 function script() as Array {
@@ -376,6 +376,28 @@ function script() as Array {
         [300, "mem"],
         [300, "stats"],
         [301, "done"],
+    ];
+}
+
+// Old against new at the turns (build.sh -a turns): trip-demo.gpx active, 1.8 km with 3 turns 300-1100 m apart at 15 m/s,
+// requests and tiles from Storage as slow as on the watch (ApParams.mc: AP_BT_MS a request, two at a time;
+// AP_STORE_MS to read and draw a tile)
+(:autoplay :apturns)
+function script() as Array {
+    return [
+        [1, "store-watch"],
+        [3, "pick-run"],
+        [3, "zoom16"],
+        [3, "trace"],
+        [4, "demo"],
+        [4, "speed 15"],
+        [4, "seg 56"],
+        [6, "select"],
+        [30, "shot turns-a"],
+        [60, "shot turns-b"],
+        [120, "mem"],
+        [120, "stats"],
+        [121, "done"],
     ];
 }
 
@@ -428,6 +450,8 @@ class AutoPlay {
     var _turnFrame = 0;
     var _minFree = 1000000;
     var _turns = [];
+    var _ticks = 0;
+    var _holes = 0; // ...of them with tiles missing on screen
 
     // every 100 ms: the delayed requests, how long the screen waits after a turn, lowest free memory
     function fast() as Void {
@@ -438,8 +462,13 @@ class AutoPlay {
         if (free < _minFree) {
             _minFree = free;
         }
-        if (a.view != null && a.turned) {
-            if (a.rot != _lastRot) {
+        if (a.view != null && a.turned && a._seg >= 0) {
+            _ticks++;
+            if (apMissing > 0) {
+                _holes++;
+            }
+            var plan = a.route.rotationAt(a._seg); // where the map should be turned to by now
+            if (plan != _lastRot) {
                 if (_turnAt >= 0) {
                     System.println("AP TURNLAT " + (apDs - _turnAt) + " cut");
                     _turns.add(apDs - _turnAt);
@@ -448,8 +477,8 @@ class AutoPlay {
                     _turnAt = apDs;
                     _turnFrame = a.tiles._frame;
                 }
-                _lastRot = a.rot;
-            } else if (_turnAt >= 0 && a.tiles._frame > _turnFrame + 1 && apMissing == 0) {
+                _lastRot = plan;
+            } else if (_turnAt >= 0 && a.rot == plan && a.tiles._frame > _turnFrame + 1 && apMissing == 0) {
                 System.println("AP TURNLAT " + (apDs - _turnAt));
                 _turns.add(apDs - _turnAt);
                 _turnAt = -1;
@@ -547,6 +576,8 @@ class AutoPlay {
                 }
             } else if (s.find("bt ") == 0) {
                 apBtMs = s.substring(3, s.length()).toNumber();
+            } else if (s.equals("store-watch")) {
+                storeDelayMs = AP_STORE_MS;
             } else if (s.find("store ") == 0) {
                 storeDelayMs = s.substring(6, s.length()).toNumber();
             } else if (s.find("speed ") == 0) {
@@ -625,7 +656,7 @@ class AutoPlay {
                 System.println("AP STATS turns " + _turns.size() + " avg " + (_turns.size() > 0 ? sum * 10 / _turns.size() / 100.0 : 0) +
                     " s max " + mx / 10.0 + " s; free min " + _minFree + "; steps " + AP_STEPS + " pf " + AP_PF +
                     " bt " + AP_BT_MS + "; stored " + a.tiles.pf.count() + " written " + apStores +
-                    " loaded " + apLoadsPf);
+                    " loaded " + apLoadsPf + " errors " + apErrors + " holes " + (_ticks > 0 ? _holes * 1000 / _ticks / 10.0 : 0) + "%");
             } else if (s.equals("done")) {
                 _timer.stop();
                 System.println("AP DONE");

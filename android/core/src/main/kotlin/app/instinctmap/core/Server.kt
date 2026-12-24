@@ -21,13 +21,14 @@ class Response(val code: Int, val body: ByteArray, val type: String = "applicati
 }
 
 /**
- * The companion: the same HTTP API as tile-origin/server.py, on 127.0.0.1 only. The watch reaches it through
+ * The companion: the watch's HTTP API and the app's own, on 127.0.0.1 only. The watch reaches it through
  * Garmin Connect on the same phone (Connect IQ makeWebRequest to http://127.0.0.1:8770); the app's own page
  * (app/src/main/assets/index.html), from [page].
  */
 class Companion(dataDir: File, decoder: Decoder, private val page: () -> ByteArray, onStatus: (String) -> Unit = {}) {
     val routes = Routes(File(dataDir, "data"))
     val tiles = Tiles(File(dataDir, "tiles"), decoder)
+    val router = Router(File(dataDir, "paths"))
     val warm = Warm(routes, tiles, File(dataDir, "area.txt"), onStatus)
 
     fun handle(q: Request): Response = try {
@@ -42,7 +43,7 @@ class Companion(dataDir: File, decoder: Decoder, private val page: () -> ByteArr
         val p = q.query
         when (q.path) {
             "/health" -> return Response.json(200, mapOf("ok" to true, "source" to Tiles.SOURCE, "method" to Tiles.METHOD))
-            "/api/watch/i2/route" -> return Response.json(200, routes.watchRoute(p["have"] ?: "", p["rn"]))
+            "/api/watch/i2/route" -> return Response.json(200, routes.watchRoute(p["have"] ?: "", p["rn"], p["ramp"] != "0"))
             "/api/watch/i2/tile" -> {
                 val z = p.getValue("z").toInt()
                 val x = p.getValue("x").toInt()
@@ -53,7 +54,11 @@ class Companion(dataDir: File, decoder: Decoder, private val page: () -> ByteArr
                 if (n !in 1..64 || r !in 0 until n || maxOf(Math.abs(x), Math.abs(y)) > 4 shl z) {
                     return Response.json(400, mapOf("error" to "bad tile"))
                 }
-                val body = if (p["f"] == "c") tiles.cutJson(z, x, y, r, n) else tiles.fullJson(z, x, y, r, n)
+                val body = when (p["f"]) {
+                    "k" -> tiles.cellsJson(z, x, y, r, n)
+                    "c" -> tiles.cutJson(z, x, y, r, n)
+                    else -> tiles.fullJson(z, x, y, r, n)
+                }
                 return Response(200, body.toByteArray())
             }
         }
@@ -87,6 +92,13 @@ class Companion(dataDir: File, decoder: Decoder, private val page: () -> ByteArr
             require(lat in -85.0..85.0 && lon in -180.0..180.0) { "bad area" }
             return Response.json(200, mapOf("tiles" to Warm.areaCount(lat, lon)))
         }
+        if (q.path == "/api/leg") { // from and to: "lat,lon"
+            val a = p.getValue("from").split(',').map { it.toDouble() }
+            val b = p.getValue("to").split(',').map { it.toDouble() }
+            val way = router.leg(a[0], a[1], b[0], b[1])
+            return Response.json(200, mapOf("latlons" to way?.map { listOf(it[0], it[1]) }))
+        }
+        if (q.path == "/api/pathdata") return Response.json(200, mapOf("status" to router.status))
         if (q.path == "/api/track") {
             return Response.json(200, mapOf("latlons" to routes.track(Routes.safeName(p["name"])).map { listOf(it[0], it[1]) }))
         }

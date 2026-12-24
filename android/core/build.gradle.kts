@@ -1,5 +1,4 @@
-// Everything the phone does for the watch, in plain Kotlin/JVM (no Android classes): the same API as
-// tile-origin/server.py. Runs on the PC too: ./gradlew :core:devServer (the simulator's local backend).
+// Everything the phone does for the watch, in plain Kotlin/JVM (no Android classes). Runs on the PC too: ./gradlew :core:devServer (the simulator's local backend).
 plugins {
     id("org.jetbrains.kotlin.jvm")
 }
@@ -9,6 +8,7 @@ java {
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 dependencies {
+    implementation(project(":brouter"))
     testImplementation("junit:junit:4.13.2")
 }
 tasks.register<JavaExec>("devServer") {

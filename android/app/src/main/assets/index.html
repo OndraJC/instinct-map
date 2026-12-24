@@ -18,13 +18,21 @@
   [hidden] { display: none !important; }
   body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg);
          display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
-  header { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
-  header div { flex: 1; min-width: 0; }
-  #server { min-height: 30px; padding: 2px 12px; margin: 2px 0; font-size: 13px; }
-  #server::before { content: '●'; margin-right: 6px; color: #2e9b47; }
-  #server.off { border-color: #c0392b; }
-  #server.off::before { content: '○'; color: #c0392b; }
-  h1 { font-size: 19px; margin: 0; }
+  header { padding: 10px 14px 8px; }
+  .bar { display: flex; align-items: center; gap: 8px; }
+  .bar h1 { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar button, .bar .button { padding: 7px 12px; white-space: nowrap; }
+  #status { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 8px 14px;
+            background: var(--surface); border-radius: var(--radius); }
+  #status > div { flex: 1; min-width: 0; line-height: 1.3; }
+  #serverName { font-size: 14px; }
+  /* Material 3 switch */
+  #server { flex: none; position: relative; width: 52px; height: 32px; padding: 0; border: 2px solid var(--muted); }
+  #server::after { content: ''; position: absolute; top: 6px; left: 6px; width: 16px; height: 16px;
+                   border-radius: 50%; background: var(--muted); transition: 0.15s; }
+  #server[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+  #server[aria-checked="true"]::after { top: 2px; left: 22px; width: 24px; height: 24px; background: var(--on-accent); }
+  h1 { font-size: 18px; margin: 0; }
   .muted { color: var(--muted); font-size: 12px; }
   button, .button { font: inherit; font-weight: 600; padding: 7px 14px; border: 1px solid var(--line);
                     background: transparent; color: var(--fg); border-radius: 999px; cursor: pointer; }
@@ -42,6 +50,7 @@
   .row { display: flex; gap: 8px; margin-top: 8px; }
   .hint { text-align: center; margin: 4px 0; }
   .center { text-align: center; margin-bottom: 8px; }
+  .center:has(> [hidden]) { display: none; }
   .card { padding: 12px; margin-bottom: 8px; background: var(--surface); border-radius: var(--radius); }
   body.planning header, body.planning #panel { display: none; }
   body.planning #base { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; pointer-events: none; }
@@ -65,11 +74,30 @@
   .leaflet-bottom.leaflet-left { margin-bottom: 0; }
   body.planning .leaflet-bottom.leaflet-left { display: none; }
   #profile { padding: 5px 10px 0; font-size: 12px; }
+  #profile small { display: block; font-size: 9px; }
+  #profile a { pointer-events: auto; }
+  #aboutDialog { width: min(92vw, 440px); max-height: 86vh; margin: auto; font-size: 13px; }
+  #aboutDialog b { outline: none; }
+  #aboutDialog h2 { font-size: 13px; margin: 12px 0 4px; }
+  #aboutDialog ul { margin: 0; padding-left: 18px; }
+  #aboutDialog li { display: list-item; padding: 0; margin: 0 0 4px; background: none; border: 0; border-radius: 0; }
+  #aboutDialog p { margin: 4px 0; }
+  #aboutDialog a { color: var(--accent); }
+  #aboutDialog summary { margin-top: 8px; }
+  #aboutDialog pre { white-space: pre-wrap; font-size: 10px; }
   #profile svg { display: block; width: 100%; height: 56px; }
   #profile div { display: flex; justify-content: space-between; }
   .locate { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 4px; background: #fff; color: #1b1c1a;
             font-size: 20px; line-height: 34px; }
   .leaflet-bar .locate { border-radius: 4px; }
+  .pending { opacity: 0.55; animation: march 0.6s linear infinite; }
+  @keyframes march { to { stroke-dashoffset: -30px; } }
+  #planInfo.busy::before { content: ''; display: inline-block; width: 11px; height: 11px; margin-right: 7px; vertical-align: -1px;
+                           border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%;
+                           animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .point { width: 20px; height: 20px; margin: 1px; border: 1.5px solid #fff; border-radius: 50%; box-shadow: 0 0 3px #0008;
+           color: #fff; font: 700 9px/17px system-ui, sans-serif; text-align: center; }
   .menu { display: flex; gap: 8px; }
   .menu button { color: #1b1c1a; white-space: nowrap; }
   .leaflet-popup-content { margin: 10px; width: max-content !important; }
@@ -79,8 +107,12 @@
 </head>
 <body>
 <header>
-  <div><h1>Instinct Map</h1><button id="server" hidden></button><div class="muted" id="info"></div></div>
-  <label class="button primary">Add GPX<input type="file" id="file" accept=".gpx" multiple hidden></label>
+  <div class="bar"><h1>Instinct Map</h1><button id="new">Plan a route</button>
+    <label class="button primary">Add GPX<input type="file" id="file" accept=".gpx" multiple hidden></label></div>
+  <div id="status" hidden>
+    <div><b id="serverName"></b><div class="muted" id="info"></div></div>
+    <button id="server" role="switch" aria-label="Map server" hidden></button>
+  </div>
 </header>
 <div id="map"></div>
 <div id="base">
@@ -93,12 +125,13 @@
 <div id="strip">
   <div id="profile" hidden><div><b id="climb"></b><span id="heights"></span></div>
     <svg viewBox="0 0 300 56" preserveAspectRatio="none"><path id="ground" fill="#386a2055" stroke="#386a20"
-      stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>
+      stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>
+    <small>Paths: <a href="https://github.com/abrensch/brouter">BRouter</a> · heights: <a href="https://open-meteo.com">Open-Meteo</a></small></div>
   <footer id="credit"></footer>
 </div>
 </div>
 <div id="panel">
-  <div class="center"><button id="new">Plan a route</button> <button id="area" hidden></button></div>
+  <div class="center"><button id="area" hidden></button></div>
   <div id="choice" class="card" hidden>
     <b>Download the map 20 km around <span id="where"></span></b>
     <div class="muted">Overview to 20 km, close-up detail to 6 km.</div>
@@ -107,6 +140,7 @@
   </div>
   <ul id="routes"></ul>
   <p class="muted hint">Long-press the map to start a route there.</p>
+  <div class="center"><button id="about">About &amp; credits</button></div>
 </div>
 <dialog id="saveDialog">
   <b>Save the route</b>
@@ -114,6 +148,158 @@
   <input id="planName" maxlength="60" placeholder="Route name">
   <div class="row"><button id="back">Back</button><button id="copy" hidden>Save copy</button>
     <button id="ok" class="primary">Save</button></div>
+</dialog>
+<dialog id="aboutDialog">
+  <b tabindex="-1" autofocus>Instinct Map</b>
+  <div class="muted">Free and open source (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>):
+    <a href="https://github.com/OndraJC/instinct-map">github.com/OndraJC/instinct-map</a></div>
+  <h2>Inspiration</h2>
+  <p><a href="https://github.com/pauljohnston2025">Paul Johnston</a>'s Breadcrumb apps:
+    <a href="https://github.com/pauljohnston2025/breadcrumb-garmin">BreadcrumbDataField</a> and
+    <a href="https://github.com/pauljohnston2025/breadcrumb-mobile">breadcrumb-mobile</a>.</p>
+  <h2>Maps and data</h2>
+  <ul>
+    <li>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors
+      (<a href="https://opendatacommons.org/licenses/odbl/">ODbL</a>); relief from SRTM.</li>
+    <li>Topographic and watch map: style © <a href="https://opentopomap.org">OpenTopoMap</a>
+      (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC-BY-SA</a>).</li>
+    <li>Cycling map: <a href="https://www.cyclosm.org">CyclOSM</a>, hosted by OpenStreetMap France.</li>
+    <li>Hiking trails: © <a href="https://hiking.waymarkedtrails.org">Waymarked Trails</a> (CC-BY-SA).</li>
+    <li>Heights: <a href="https://open-meteo.com">Open-Meteo</a>
+      (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), from the Copernicus DEM GLO-90:
+      © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the
+      European Union and ESA; all rights reserved.</li>
+    <li>Path data: <a href="https://brouter.de/brouter/segments4/">brouter.de</a>, built from OpenStreetMap and SRTM.</li>
+  </ul>
+  <h2>Software</h2>
+  <ul>
+    <li>Route planning: <a href="https://github.com/abrensch/brouter">BRouter</a> 1.7.11 by Arndt Brenschede and
+      contributors (MIT), with its hiking-mountain profile; one small change for partly downloaded data.</li>
+    <li>Map view: <a href="https://leafletjs.com">Leaflet</a> 1.9.4 (BSD 2-Clause).</li>
+    <li><a href="https://kotlinlang.org">Kotlin</a> standard library by JetBrains and contributors (Apache 2.0).</li>
+  </ul>
+  <details><summary>BRouter licence (MIT)</summary><pre>The MIT License (MIT)
+
+Copyright (c) 2019 BRouter contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the &quot;Software&quot;), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</pre></details>
+  <details><summary>Leaflet licence (BSD 2-Clause)</summary><pre>BSD 2-Clause License
+
+Copyright (c) 2010-2023, Volodymyr Agafonkin
+Copyright (c) 2010-2011, CloudMade
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS &quot;AS IS&quot;
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre></details>
+  <details><summary>Apache License 2.0</summary><pre>Apache License
+Version 2.0, January 2004
+http://www.apache.org/licenses/
+
+TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+1. Definitions.
+
+&quot;License&quot; shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.
+
+&quot;Licensor&quot; shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.
+
+&quot;Legal Entity&quot; shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, &quot;control&quot; means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.
+
+&quot;You&quot; (or &quot;Your&quot;) shall mean an individual or Legal Entity exercising permissions granted by this License.
+
+&quot;Source&quot; form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.
+
+&quot;Object&quot; form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.
+
+&quot;Work&quot; shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).
+
+&quot;Derivative Works&quot; shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.
+
+&quot;Contribution&quot; shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, &quot;submitted&quot; means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as &quot;Not a Contribution.&quot;
+
+&quot;Contributor&quot; shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.
+
+2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.
+
+3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.
+
+4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:
+
+     (a) You must give any other recipients of the Work or Derivative Works a copy of this License; and
+
+     (b) You must cause any modified files to carry prominent notices stating that You changed the files; and
+
+     (c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and
+
+     (d) If the Work includes a &quot;NOTICE&quot; text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.
+
+     You may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.
+
+5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.
+
+6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.
+
+7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an &quot;AS IS&quot; BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.
+
+8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.
+
+9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.
+
+END OF TERMS AND CONDITIONS
+
+APPENDIX: How to apply the Apache License to your work.
+
+To apply the Apache License to your work, attach the following boilerplate notice, with the fields enclosed by brackets &quot;[]&quot; replaced with your own identifying information. (Don&#x27;t include the brackets!)  The text should be enclosed in the appropriate comment syntax for the file format. We also recommend that a file or class name and description of purpose be included on the same &quot;printed page&quot; as the copyright notice for easier identification within third-party archives.
+
+Copyright [yyyy] [name of copyright owner]
+
+Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.</pre></details>
+  <p class="muted">Not affiliated with or endorsed by Garmin. Garmin and Instinct are trademarks of Garmin Ltd. or
+    its subsidiaries.</p>
+  <div class="row"><button id="aboutClose" class="primary">Close</button></div>
 </dialog>
 <script>
 const WORLD = 2 ** 28; // Web Mercator pixels at zoom 20
@@ -124,11 +310,6 @@ const map = L.map('map', { zoomSnap: 1, attributionControl: false }).setView([50
 const planLayer = L.layerGroup().addTo(map);
 const tileLayer = L.layerGroup().addTo(map); // outlines of the tiles being downloaded
 
-function worldToLatLng([x, y]) {
-  const lon = x / WORLD * 360 - 180;
-  const n = Math.PI - 2 * Math.PI * y / WORLD;
-  return [180 / Math.PI * Math.atan(Math.sinh(n)), lon];
-}
 
 async function api(path, opts) {
   const r = await fetch(path, opts);
@@ -146,9 +327,10 @@ async function show(name) {
   const r = await api('/api/route?name=' + encodeURIComponent(name));
   if (plan) return;
   clearRoute();
-  const line = L.polyline(r.latlons, { color: '#2a5bd7', weight: 3, opacity: 0.6 }).addTo(map);
-  const dots = r.watch.map(p => L.circleMarker(worldToLatLng(p), { radius: 2, color: '#d00', weight: 1 }));
-  layers = [line, L.layerGroup(dots).addTo(map)];
+  const line = L.polyline(r.latlons, { color: '#d6336c', weight: 4, interactive: false }).addTo(map);
+  const end = (p, color) => L.circleMarker(p, { radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1,
+    interactive: false });
+  layers = [line, L.layerGroup([end(r.latlons[r.latlons.length - 1], '#c92a2a'), end(r.latlons[0], '#2b8a3e')]).addTo(map)];
   map.invalidateSize(); // the list under the map may just have changed its height
   map.fitBounds(line.getBounds(), { maxZoom: 15, padding: [20, 20] });
 }
@@ -247,7 +429,7 @@ async function refresh() {
   meta = await api('/api/routes');
   // follow the pre-load: while it runs, and until it has picked up a newly active route
   const act = meta.routes.find(r => r.active), st = meta.status || '';
-  $('info').textContent = st;
+  header();
   $('area').hidden = !!act || !$('choice').hidden;
   $('area').textContent = meta.area ? 'Stop the download' : 'Download 20 km around';
   clearTimeout(refresh.timer);
@@ -311,7 +493,7 @@ $('go').onclick = async () => {
 $('nope').onclick = () => choice(false);
 
 // ---- planning, full screen: a tap adds a point, a point is dragged to move it and tapped for its menu ----
-// Follow paths: each leg is asked of BRouter (brouter.de); a straight line where it finds no way, or only one
+// Follow paths: each leg is found by BRouter in the app; a straight line where it finds no way, or only one
 // much longer than the straight line. The button chooses it for the points placed next: a point keeps in
 // .direct whether the leg to it is a straight line.
 let follow = true;
@@ -319,7 +501,8 @@ let follow = true;
 const point = (p, direct, keep = p.keep) => Object.assign(L.latLng(p.lat, p.lng), { direct, keep });
 const kept = (a, b) => b.keep?.from === id(a) && b.keep.to === id(b) ? b.keep.way
   : a.keep?.from === id(b) && a.keep.to === id(a) ? [...a.keep.way].reverse() : null; // reversed
-const legs = new Map(); // "a|b" -> promise while asked, then the points (null: straight)
+// "a|b" -> promise while asked, then the points; null: no path, so straight; false: the server was not reached
+const legs = new Map();
 const id = p => p.lng.toFixed(5) + ',' + p.lat.toFixed(5);
 function leg(a, b) {
   const was = kept(a, b);
@@ -327,24 +510,44 @@ function leg(a, b) {
   if (b.direct) return [a, b];
   const key = id(a) + '|' + id(b);
   if (!legs.has(key)) {
-    const straight = map.distance(a, b);
-    legs.set(key, fetch(`https://brouter.de/brouter?lonlats=${key}&profile=hiking-mountain&alternativeidx=0&format=geojson`,
-      { signal: AbortSignal.timeout(15000) })
-      .then(r => r.text().then(t => ({ ok: r.ok, t })))
-      .then(({ ok, t }) => {
-        if (!ok) return null; // no way found
-        const way = JSON.parse(t).features[0].geometry.coordinates.map(c => L.latLng(c[1], c[0]));
-        // a point tapped beside a path is on it (no spur there and back); one far from any is kept
-        if (map.distance(a, way[0]) > 150) way.unshift(a);
-        if (map.distance(b, way[way.length - 1]) > 150) way.push(b);
-        return length(way) > 1.8 * straight + 200 ? null : way;
-      })
-      .then(way => { legs.set(key, way); if (plan) drawPlan(); },
-        () => { legs.delete(key); $('planInfo').textContent = 'No signal for following paths: straight lines'; }));
+    const back = legs.get(id(b) + '|' + id(a)); // on foot a path is the same both ways: nothing to ask
+    if (Array.isArray(back)) legs.set(key, [...back].reverse());
+    else legs.set(key, route(a, b).then(way => { legs.set(key, way); if (plan) drawPlan(); }));
   }
   const way = legs.get(key);
   return Array.isArray(way) ? way : [a, b];
 }
+
+// the app's own router (BRouter on the phone); what it lacks of its path data it fetches first
+async function route(a, b) {
+  const at = p => p.lat.toFixed(6) + ',' + p.lng.toFixed(6);
+  try {
+    const { latlons } = await api(`/api/leg?from=${at(a)}&to=${at(b)}`);
+    if (!latlons) return null; // no path there
+    const way = latlons.map(p => L.latLng(p[0], p[1]));
+    // a point tapped beside a path is on it (no spur there and back); one far from any is kept
+    if (map.distance(a, way[0]) > 150) way.unshift(a);
+    if (map.distance(b, way[way.length - 1]) > 150) way.push(b);
+    return length(way) > 1.8 * map.distance(a, b) + 200 ? null : way;
+  } catch {
+    return false;
+  }
+}
+
+// while legs are on their way: what is being downloaded
+let pathData = '';
+async function watchPathData() {
+  if (watchPathData.on) return;
+  watchPathData.on = true;
+  while (plan && asking().length) {
+    await new Promise(done => setTimeout(done, 500));
+    const status = (await api('/api/pathdata').catch(() => ({}))).status || '';
+    if (status !== pathData) { pathData = status; if (plan) drawPlan(); }
+  }
+  pathData = '';
+  watchPathData.on = false;
+}
+
 // a leg of the given points, kept as it is
 const piece = way => ({ from: id(way[0]), to: id(way[way.length - 1]), way });
 
@@ -367,7 +570,8 @@ function parts() {
     const straight = way.length === 2 && way[0] === plan[i] && way[1] === b;
     if (end && !end.equals(way[0])) way.unshift(end);
     end = way[way.length - 1];
-    return { way, straight };
+    const asked = b.direct || kept(plan[i], b) ? null : legs.get(id(plan[i]) + '|' + id(b));
+    return { way, straight, pending: asked instanceof Promise, lost: asked === false };
   });
 }
 const path = () => plan.length < 2 ? [...plan] : parts().flatMap(l => l.way)
@@ -376,7 +580,8 @@ const asking = () => [...legs.values()].filter(v => v instanceof Promise);
 
 const length = p => p.reduce((s, q, i) => i ? s + map.distance(p[i - 1], q) : 0, 0);
 
-function change(next) { // every edit goes through here, for undo and redo
+function change(next) {
+  for (const [key, way] of legs) if (way === false) legs.delete(key); // an edit asks again for legs that did not get through
   past.push(plan);
   undone = [];
   plan = next;
@@ -387,8 +592,8 @@ function drawPlan() {
   planLayer.clearLayers();
   const way = path();
   (plan.length > 1 ? parts() : []).forEach((l, i) => {
-    L.polyline(l.way, { color: l.straight ? '#1c4ed8' : '#d6336c', weight: 4, interactive: false,
-      dashArray: l.straight ? '2 9' : null }).addTo(planLayer);
+    L.polyline(l.way, { color: '#d6336c', weight: 4, interactive: false, className: l.pending ? 'pending' : '',
+      dashArray: l.straight ? '7 8' : null }).addTo(planLayer);
     // a tap on the line asks: a point in the middle of the route, or the route going on to here
     const touch = L.polyline(l.way, { opacity: 0, weight: 18, bubblingMouseEvents: false }).addTo(planLayer);
     touch.on('click', e => {
@@ -405,7 +610,7 @@ function drawPlan() {
   plan.forEach((p, i) => {
     const color = i === 0 ? '#2b8a3e' : i === plan.length - 1 ? '#c92a2a' : '#d6336c';
     const m = L.marker(p, { draggable: true, icon: L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11],
-      html: `<div style="width:16px;height:16px;margin:3px;box-sizing:border-box;border-radius:50%;border:2px solid #fff;background:${color};box-shadow:0 0 3px #0008"></div>` }) });
+      html: `<div class="point" style="background:${color}">${i + 1}</div>` }) });
     m.on('drag', () => moving.setLatLngs([plan[i - 1], m.getLatLng(), plan[i + 1]].filter(Boolean)));
     m.on('dragend', () => change(plan.map((q, k) => k === i ? point(m.getLatLng().wrap(), q.direct, undefined) : q)));
     // a tap on a point asks: the route may come back to it (a round course), or it may go
@@ -418,9 +623,14 @@ function drawPlan() {
     m.bindPopup(menu, { closeButton: false, offset: [0, -6] });
     m.addTo(planLayer);
   });
+  const drawn = plan.length > 1 ? parts() : [];
+  const busy = drawn.filter(l => l.pending).length, lost = drawn.filter(l => l.lost).length;
   $('planInfo').textContent = plan.length
-    ? `${(length(way) / 1000).toFixed(2)} km · ${plan.length} point${plan.length > 1 ? 's' : ''}${asking().length ? ' · …' : ''}`
+    ? `${(length(way) / 1000).toFixed(2)} km · ${plan.length} point${plan.length > 1 ? 's' : ''}`
+      + (busy ? ` · ${pathData || 'finding path' + (busy > 1 ? 's (' + busy + ')' : '')}` : lost ? ' · no path data: straight' : '')
     : 'Tap the map to set the start';
+  $('planInfo').classList.toggle('busy', busy > 0);
+  if (busy) watchPathData();
   $('save').disabled = plan.length < 2;
   $('reverse').disabled = plan.length < 2;
   $('undo').disabled = !past.length;
@@ -552,19 +762,22 @@ $('cancel').onclick = () => {
   if (act) show(act.name);
 };
 // the phone's back button (MainActivity): leaves planning, not the app
-// the map server: shown, and started or stopped (also from its notification, hence the polling)
-function serverState(on = window.app.serving()) {
-  $('server').hidden = false;
-  $('server').textContent = on ? 'Map server on · Stop' : 'Map server off · Start';
-  $('server').classList.toggle('off', !on);
+// the card under the title: the map server's switch (in the app only) and what is on the phone
+function header(on = window.app?.serving?.()) {
+  const app = on !== undefined, st = (meta?.status || '').replace(/\.gpx\b/g, '');
+  $('server').hidden = !app;
+  $('server').setAttribute('aria-checked', !!on);
+  $('serverName').textContent = !app ? '' : on ? 'Map server on' : 'Map server off';
+  $('info').textContent = app && !on && !busy() ? 'The watch gets no map or route'
+    : st ? st[0].toUpperCase() + st.slice(1) : app ? 'Ready for the watch' : '';
+  $('status').hidden = !app && !st;
 }
-if (window.app?.serving) {
-  serverState();
-  setInterval(serverState, 1500);
+if (window.app?.serving) { // also stopped from the notification, hence the polling
+  setInterval(header, 1500);
   $('server').onclick = () => {
     const on = !window.app.serving();
     window.app.serve(on);
-    serverState(on);
+    header(on);
   };
 }
 window.onBack = () => {
@@ -616,6 +829,8 @@ $('file').onchange = async e => {
   refresh();
 };
 refresh();
+$('about').onclick = () => $('aboutDialog').showModal();
+$('aboutClose').onclick = () => $('aboutDialog').close();
 </script>
 </body>
 </html>

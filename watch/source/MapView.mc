@@ -213,7 +213,7 @@ class MapView extends WatchUi.View {
         var c = centre();
         var s = WORLD_Z - zoom;
         // Route up: the map is turned by _ang and its tiles come from that rotation's own grid (the frame,
-        // tile-origin/rotation.py), so they are still drawn axis-aligned. North up is rotation 0.
+        // Rotation.kt), so they are still drawn axis-aligned. North up is rotation 0.
         _ang = a.rot == 0 ? 0.0 : 2 * Math.PI * a.rot / a.rotN;
         _cos = Math.cos(_ang).toFloat();
         _sin = Math.sin(_ang).toFloat();
@@ -262,6 +262,7 @@ class MapView extends WatchUi.View {
     // (its tile grid reaches negative numbers: floor division)
     function drawTiles(dc, cache, left as Number, top as Number, r as Number, rn as Number) as Number {
         cache.newFrame();
+        var under = cache.drawNext(dc, zoom, r, left, top);
         var tx0 = tileFloor(left);
         var ty0 = tileFloor(top);
         var tx1 = tileFloor(left + SCREEN - 1);
@@ -312,7 +313,10 @@ class MapView extends WatchUi.View {
         }
         cache.screenMissing = missing;
         cache.want(want.slice(0, missing + (room > 0 ? room : 0)));
-        return missing;
+        if (missing == 0 && cache.nextReady(zoom, r)) {
+            cache.dropNext(); // the turn is done, its tiles are all here
+        }
+        return under ? 0 : missing;
     }
 
     function drawTrack(dc, track) as Void {

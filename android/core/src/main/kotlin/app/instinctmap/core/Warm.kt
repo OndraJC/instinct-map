@@ -10,7 +10,7 @@ import kotlin.math.max
 
 /**
  * Pre-load: every tile within MARGIN px of the active route at the watch's zooms, on each stretch's rotation,
- * converted and kept on the phone, so the map works later without a signal. As tile-origin/warm.py, but in
+ * converted and kept on the phone, so the map works later without a signal. In
  * the same process and on the plan the watch asks for (rn = 8).
  *
  * Also, on request: the source tiles of an area (no route needed), kept in [areaFile] until they are all here.

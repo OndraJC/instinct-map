@@ -3,7 +3,7 @@ package app.instinctmap.core
 import kotlin.math.floor
 
 /**
- * Colour map -> 1 bit, as tile-origin/convert.py ("lines", the OpenTopoMap method) and the bicubic turn of
+ * Colour map -> 1 bit ("lines", the OpenTopoMap method) and the bicubic turn of
  * server.py bw_tile_rot. Images are packed RGB ints (0xRRGGBB), row by row. The steps follow Pillow's
  * integer and float arithmetic, so the result is the VPS's pixel for pixel (checked by tools/parity.sh).
  */

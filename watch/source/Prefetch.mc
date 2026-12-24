@@ -16,7 +16,7 @@ import Toybox.System;
 // them. The watch works all of this out itself: no list from the server.
 
 var pfTiles as Number = 30; // tiles ahead kept in Storage (autoplay may change it; 0: off)
-const PF_MAX = 40; // tiles kept at most, other zooms' included (Storage holds about 54 next to the route)
+const PF_MAX = 48; // tiles kept at most, other zooms' included (Storage holds more of the cells format)
 const PF_STEP = 64; // screen px between the points of the route whose screens are covered
 const PF_SAMPLES = 40; // points looked at at most per list (bounds the work of one callback: the watchdog)
 const PF_RETRY_MS = 10000;
@@ -102,6 +102,7 @@ class Prefetch {
         _wantZ = z;
         _wantRn = rn;
         _last = null;
+        _cache._keep = {}; // addScreen: the tiles ahead already in memory
         var seen = {};
         var route = app().route;
         var n = route.size();
@@ -150,12 +151,7 @@ class Prefetch {
     // (c, s: cos and sin of the rotation's angle)
     function addScreen(x as Number, y as Number, r as Number, c as Float, s as Float, z as Number,
             seen as Dictionary) as Void {
-        var k = 1.0d / (1 << (WORLD_Z - z));
-        var fu = (x.toDouble() * c + y.toDouble() * s) * k;
-        var fv = (y.toDouble() * c - x.toDouble() * s) * k;
-        var left = Math.floor(fu).toNumber() - CENTER;
-        var top = Math.floor(fv).toNumber() - ROUTE_UP_Y;
-        var b = [r, tileFloor(left), tileFloor(top), tileFloor(left + SCREEN - 1), tileFloor(top + SCREEN - 1)];
+        var b = boxAt(x, y, r, c, s, z);
         var l = _last;
         if (l != null && l[0] == b[0] && l[1] == b[1] && l[2] == b[2] && l[3] == b[3] && l[4] == b[4]) {
             return; // the same tiles as the point before
@@ -170,8 +166,12 @@ class Prefetch {
                     continue; // no key string built for it (the watchdog counts every instruction)
                 }
                 var key = cache.key(z, tx, ty, r);
-                if (seen[key] == null && cache._bmps[key] == null && want.size() < 3 * pfTiles) {
+                if (seen[key] == null && want.size() < 3 * pfTiles) {
                     seen[key] = true;
+                    if (cache._bmps[key] != null) {
+                        cache._keep[key] = true;
+                        continue;
+                    }
                     want.add(tx);
                     want.add(ty);
                     want.add(r);
@@ -185,9 +185,27 @@ class Prefetch {
         return _cache.key(_wantZ, _want[3 * i], _want[3 * i + 1], _want[3 * i + 2]);
     }
 
-    // the keys of the list
+    // the first tile of the list in Storage and not in memory (TileCache draws it ahead), null if none near
+    function nextToDraw() {
+        for (var i = 0; i < _want.size() / 3 && i < TILE_CACHE; i++) {
+            var k = wantKey(i);
+            if (_want[3 * i + 2] != app().rot) {
+                return null; // after the next turn of the map: TileCache.prepare
+            }
+            if (_stored[k] != null && _cache._bmps[k] == null) {
+                return k;
+            }
+        }
+        return null;
+    }
+
+    // the keys of the list, and of the tiles of the way ahead in memory: those may have to leave it again
     function wantSet() as Dictionary {
         var d = {};
+        var ks = _cache._keep.keys();
+        for (var i = 0; i < ks.size(); i++) {
+            d[ks[i]] = true;
+        }
         for (var i = 0; i < _want.size() / 3; i++) {
             d[wantKey(i)] = true;
         }
@@ -243,13 +261,13 @@ class Prefetch {
         if (cut != null) {
             data = null;
             // writing to Storage needs app memory of its own, more for a bigger tile (out of memory cannot be
-            // caught): room first, else not kept and asked for again only a minute later
+            // caught): room first, else not kept and asked for again later
             var chars = 0;
             for (var c = 0; c < CUT_N; c++) {
                 chars += (cut[c] as String).length();
             }
-            if (!_cache.freeFor(STORAGE_MEMORY + 4 * chars)) {
-                _failed[k] = System.getTimer() + 6 * PF_RETRY_MS;
+            if (!_cache.freeFor(STORAGE_MEMORY + 2 * chars)) {
+                _failed[k] = System.getTimer() + PF_RETRY_MS;
                 _cache.pump();
                 pump();
                 return;
@@ -316,6 +334,21 @@ class Prefetch {
     function save() as Void {
         Application.Storage.setValue("pfKeys", _stored.keys());
     }
+}
+
+// boxAt for rotation r of rn
+function screenBox(x as Number, y as Number, r as Number, rn as Number, z as Number) as Array {
+    var ang = 2 * Math.PI * r / rn;
+    return boxAt(x, y, r, Math.cos(ang).toFloat(), Math.sin(ang).toFloat(), z);
+}
+
+// [r, first and last tile across and down, left, top] of the screen at world px x, y on rotation r (c, s: cos and sin
+// of its angle), the position drawn as route up (MapView.drawMap)
+function boxAt(x as Number, y as Number, r as Number, c as Float, s as Float, z as Number) as Array {
+    var k = 1.0d / (1 << (WORLD_Z - z));
+    var left = Math.floor((x.toDouble() * c + y.toDouble() * s) * k).toNumber() - CENTER;
+    var top = Math.floor((y.toDouble() * c - x.toDouble() * s) * k).toNumber() - ROUTE_UP_Y;
+    return [r, tileFloor(left), tileFloor(top), tileFloor(left + SCREEN - 1), tileFloor(top + SCREEN - 1), left, top];
 }
 
 function tileFloor(a as Number) as Number {

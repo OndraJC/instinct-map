@@ -1,6 +1,6 @@
 # Privacy policy: Instinct Map (watch app and Android companion)
 
-Effective 23 December 2026. This policy covers the watch app "Instinct Map" (Garmin Connect IQ) and the Android app "Instinct Map",
+Effective 24 December 2026. This policy covers the watch app "Instinct Map" (Garmin Connect IQ) and the Android app "Instinct Map",
 distributed on Google Play and as an APK on this repository's releases page. They are
 developed by OndraJC (github.com/OndraJC) as a free, open-source hobby project.
 
@@ -37,6 +37,7 @@ Connect app on the same phone. The app's own screen is a page served by the same
 - **Map tiles**: map images downloaded from OpenTopoMap and the black-and-white tiles made from them for the
   watch, kept so the map works later without a signal. Tiles older than a month are deleted and downloaded again
   when needed.
+- **Path data**: the downloaded squares for route planning.
 - **Settings**: for example whether you were already asked about battery optimisation.
 
 All of it is stored in the app's private storage, is not backed up (Android backup is turned off for this app)
@@ -56,9 +57,10 @@ your routes or tiles from it while the app is running. Devices on your Wi-Fi or 
   Cycling map, or switch on Hiking trails, the app's page loads tiles from tile.openstreetmap.org, CyclOSM
   (hosted by OpenStreetMap France) or waymarkedtrails.org. Those requests contain the tile's position, your IP
   address and the app's name. These are independent services with their own terms.
-- **brouter.de** (route planning, "follow paths", the default for each point): the points you tap are sent to
-  this public routing service to get the path between them, with your IP address. Switch to "direct" before
-  placing a point to use a straight line instead.
+- **brouter.de** (route planning, "follow paths"): paths are found on your phone. The app only downloads path data
+  files from brouter.de, for the 1 degree squares (about 100 km) your route crosses. Those requests show roughly which
+  region you are planning in, and your IP address. The points you tap are not sent. (Versions up to 0.1.0-beta.12 sent
+  them to brouter.de.)
 - **api.open-meteo.com** (route planning): 100 positions along the planned route are sent to Open-Meteo to draw
   its height profile, with your IP address.
 - **unpkg.com**: the app's page loads the Leaflet map library from this public content delivery network. The
@@ -70,7 +72,7 @@ The developer runs no server for this app and receives none of this data.
 
 ## Permissions
 
-- **Internet**: to download map tiles.
+- **Internet**: to download map tiles, path data and height profiles.
 - **Foreground service** and **notifications**: to keep the local server running, with a notification, while
   the phone's screen is off, so the watch can get its map. The notification has a Stop button.
 - **Run at startup**: to start the local server again after the phone restarts.

@@ -14,7 +14,7 @@ import kotlin.math.sinh
 
 /**
  * Route-up map: the map turned so the route ahead points roughly up, in n steps planned from the route alone.
- * A line-by-line port of tile-origin/rotation.py (which documents the model); keep the two the same.
+ * The model: watch/README.md, "Rotating map".
  */
 object Rotation {
     const val ROT_N = 16

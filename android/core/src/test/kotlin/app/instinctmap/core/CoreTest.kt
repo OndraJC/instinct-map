@@ -57,6 +57,37 @@ class CoreTest {
         assertEquals("r4\nr9", c[4])
     }
 
+    @Test fun fontRowBack() {
+        val rnd = java.util.Random(1)
+        for (n in 0 until 300) { // rows of runs of random lengths
+            val row = BooleanArray(128)
+            var x = 0
+            var v = n % 2 == 0
+            while (x < 128) {
+                val r = 1 + rnd.nextInt(if (n % 3 == 0) 5 else 130)
+                for (i in x until minOf(x + r, 128)) row[i] = v
+                x += r
+                v = !v
+            }
+            val back = BooleanArray(128)
+            FontCode.decodeRow(FontCode.encodeRow(row, 0, 128), back, 0, 128)
+            assertTrue(row.contentEquals(back))
+        }
+    }
+
+    @Test fun cellsBlankTile() {
+        val c = CellCode.encode(BooleanArray(128 * 128), 128, 128)
+        assertEquals(listOf(22, 21), c.map { it.split('\n').size }) // 43 rows of cells
+        assertTrue(c.all { s -> s.split('\n').all { it.length == 1 } }) // one glyph a row, never ""
+    }
+
+    @Test fun routeWithoutRamps() {
+        val pts = (0..100).map { doubleArrayOf(50.0 + it * 0.00018, 14.4) } + (1..100).map { doubleArrayOf(50.018, 14.4 + it * 0.00028) }
+        val p = Gpx.simplify(pts)
+        assertEquals(4, Rotation.plan(p, 8).size) // the corner is one jump of 90 degrees
+        assertEquals(6, Routes.watchPoints(pts, 8).second.size) // with ramps: two steps
+    }
+
     @Test fun reduce() {
         assertEquals(Pair(1, 8), Rotation.reduce(2, 16))
         assertEquals(Pair(3, 8), Rotation.reduce(3, 8))

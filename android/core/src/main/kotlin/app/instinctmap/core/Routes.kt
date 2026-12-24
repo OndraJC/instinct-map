@@ -4,7 +4,7 @@ import java.io.File
 import java.security.MessageDigest
 import kotlin.math.max
 
-/** GPX routes in dir/routes/ and the active one (dir/active), as tile-origin/server.py (data/). */
+/** GPX routes in dir/routes/ and the active one (dir/active). */
 class Routes(private val dir: File) {
     companion object {
         const val MIN_POINTS = 150 // watchPoints: simplified at most down to this many points to make room for the ramps
@@ -16,8 +16,7 @@ class Routes(private val dir: File) {
             return n
         }
 
-        /** the route the watch gets: points and the route-up plan with its ramps, at most Gpx.MAX_POINTS points
-         *  (tile-origin/server.py watch_points; must match instinctRoute in worker/src/instinct/route.ts) */
+        /** the route the watch gets: points and the route-up plan with its ramps, at most Gpx.MAX_POINTS points */
         fun watchPoints(latlons: List<DoubleArray>, n: Int = Rotation.ROT_N): Pair<List<P>, List<Int>> {
             var limit = Gpx.MAX_POINTS
             while (true) {
@@ -41,7 +40,7 @@ class Routes(private val dir: File) {
     private val activeFile = File(dir, "active")
     private val cache = HashMap<String, Route>()
 
-    /** last use of the web manager (ms): the watch checks the route more often meanwhile */
+    /** last use of the app's page (ms): the watch checks the route more often meanwhile */
     @Volatile var lastWeb = 0L
 
     /** bumped on every change (the pre-load watches it) */
@@ -56,23 +55,24 @@ class Routes(private val dir: File) {
             changes++
         }
 
-    /** the route with a plan of n steps (the watch asks for rn=8: fewer turns of the map) */
     /** every point of the file, for editing */
     fun track(name: String): List<DoubleArray> = Gpx.parse(File(routes, safeName(name)).readBytes()).second
 
+    /** the route with a plan of n steps (the watch asks for rn=8: fewer turns of the map); without ramps each turn
+     *  of the map is one jump, not steps 20 m apart (each step would load a whole screen of tiles) */
     @Synchronized
-    fun route(name: String, n: Int = Rotation.ROT_N): Route {
+    fun route(name: String, n: Int = Rotation.ROT_N, ramps: Boolean = true): Route {
         val f = File(routes, safeName(name))
-        val key = "$name/${f.lastModified()}/$n"
+        val key = "$name/${f.lastModified()}/$n/$ramps"
         cache[key]?.let { return it }
         val data = f.readBytes()
         val (title, latlons) = Gpx.parse(data)
-        val (pts, rr) = watchPoints(latlons, n)
+        val (pts, rr) = if (ramps) watchPoints(latlons, n) else Gpx.simplify(latlons).let { Pair(it, Rotation.plan(it, n)) }
         val sha = MessageDigest.getInstance("SHA-1").apply { update(name.toByteArray()); update(data) }.digest()
         val r = Route(
             name = name,
             title = title.ifEmpty { name.dropLast(4) },
-            ver = sha.joinToString("") { "%02x".format(it) }.take(10),
+            ver = sha.joinToString("") { "%02x".format(it) }.take(10) + if (ramps) "" else "d",
             km = Math.round(Gpx.lengthM(latlons) / 10) / 100.0,
             latlons = latlons.filterIndexed { i, _ -> i % max(1, latlons.size / 2000) == 0 },
             points = pts, rr = rr, n = n,
@@ -109,13 +109,13 @@ class Routes(private val dir: File) {
         changes++
     }
 
-    /** GET /api/watch/i2/route?have=&rn= */
-    fun watchRoute(have: String, rn: String?): Map<String, Any?> {
+    /** GET /api/watch/i2/route?have=&rn=&ramp= (ramp=0: a plan without ramps) */
+    fun watchRoute(have: String, rn: String?, ramps: Boolean = true): Map<String, Any?> {
         val check = if (System.currentTimeMillis() - lastWeb < 600_000) 30 else 600
         val a = active
         if (a == null || !File(routes, a).exists()) return mapOf("v" to "", "c" to check)
         val n = if (rn == "8") 8 else Rotation.ROT_N
-        val r = route(a, n)
+        val r = route(a, n, ramps)
         if (have == r.ver && rn in listOf(null, Rotation.ROT_N.toString(), "8")) return mapOf("v" to r.ver, "c" to check)
         val flat = ArrayList<Int>(r.points.size * 2)
         var px = 0

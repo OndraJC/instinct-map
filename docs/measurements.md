@@ -1,5 +1,8 @@
 # Measurements and test results
 
+History: these were taken with an earlier setup, a test server over the internet. The app now serves the watch from
+the phone itself.
+
 What we measured about getting map tiles onto the Instinct 2 and drawing them, on the real watch and in the
 simulator, 4–6 December 2026. It explains the tile format the app uses since then,
 the "cut format", and what was tried and dropped. The raw watch logs are in [`probe-logs/`](probe-logs/) (the probe apps themselves are not in this repository).
@@ -20,7 +23,7 @@ The goal: make the route-up map usable while riding, with tiles ready soon after
 - **Prefetch** (since 6 December 2026): the watch keeps the next 30 tiles along the route in Storage, worked
   out from the route and its rotation plan, so the tiles of a coming turn of the map draw from Storage
   (`watch/README.md`, "Prefetch"). See "Field tests" below.
-- **Rotation steps:** the app asks for 8 of 45° (the Worker plans in the steps the watch asks for; 16 of 22.5°
+- **Rotation steps:** the app asks for 8 of 45° (the server plans in the steps the watch asks for; 16 of 22.5°
   without `rn`).
 
 ## The watch
@@ -36,7 +39,7 @@ tall for 8-pixel patterns and for runs of white or black. `drawText()` does the 
 
 ## Download over Bluetooth (TileProbe)
 
-`TPROBE.TXT`: 8 tiles at zoom 16 around Lake Bled from the Worker, phone nearby, the format of that day (`{"t", "n"}`).
+`TPROBE.TXT`: 8 tiles at zoom 16 around Lake Bled from the test server, phone nearby, the format of that day (`{"t", "n"}`).
 
 | Test | Per request | Per tile overall |
 |---|---|---|
@@ -104,8 +107,7 @@ Dc that draws must have `setColor(COLOR_BLACK, COLOR_TRANSPARENT)`.
 **In the app since 6 December 2026:**
 - `GET /api/watch/i2/tile?…&f=c` answers `{"t": [5 strings]}`. Requests without `f` still get the old format
   `{"t": text, "n": row lengths}`, so older app versions keep working.
-- The Worker caches and fetches the old format and cuts it per request (`worker/src/instinct/fontcode.ts`
-  `cutRows`, well under a millisecond). The tile origin cuts it itself (`tile-origin/fontcode.py` `cut_rows`).
+- The app cuts the rows itself (`FontCode.kt`).
 - The watch: `cutBitmap()` in `watch/source/TileCache.mc`, `CUT_N` in `Config.mc`. Prefetched tiles are stored
   as the 5 strings.
 
@@ -114,7 +116,7 @@ Dc that draws must have `setColor(COLOR_BLACK, COLOR_TRANSPARENT)`.
 The idea: the phone decodes a PNG and the watch receives a ready bitmap, which draws in 10–17 ms.
 
 **Limits of Connect IQ 3.4:**
-- `makeImageRequest` can't send headers, so it can't pass Cloudflare Access. The test used signed URLs, an HMAC
+- `makeImageRequest` can't send headers, so the test used signed URLs, an HMAC
   of an expiry time.
 - PNG transfer needs API 4.2. The phone converts the image to Garmin's own format.
 - A downloaded image holds about 4.2 KB, twice a drawn tile.
@@ -125,12 +127,11 @@ The idea: the phone decodes a PNG and the watch receives a ready bitmap, which d
 
 | Source | Result |
 |---|---|
-| Public PNGs on cdnjs (Cloudflare) and GitHub, 72 px | 200 in 1.0–1.2 s |
+| Public PNGs on cdnjs and GitHub, 72 px | 200 in 1.0–1.2 s |
 | A public OpenTopoMap tile | -300 |
-| Ours: our zone, `workers.dev`, an unsigned echo, PNGs in 1-bit, 8-bit, palette and RGB | all **-2**, after about 30 s each |
+| Our own hosts and an unsigned echo, PNGs in 1-bit, 8-bit, palette and RGB | all **-2**, after about 30 s each |
 
-In the simulator, the zone answered 404, while `workers.dev` and the echo answered 500 and never reached the
-Worker. Garmin's service answers 400 to direct calls. Why it won't fetch from our hosts can't be seen from our
+In the simulator, one host answered 404, the others 500 and were never reached. Garmin's service answers 400 to direct calls. Why it won't fetch from our hosts can't be seen from our
 side.
 
 Images would also be poor in Storage: 20 fit (15 of 128 px in the simulator), and writing one takes about 0.8 s.
@@ -138,7 +139,7 @@ Images would also be poor in Storage: 20 fit (15 of 128 px in the simulator), an
 The text download over the same path: cut format 1462 ms per tile when new, 1324 ms again; today's format
 1328 ms. **The cut format costs no extra download time.**
 
-All the image code (a test Worker, signed URLs, the origin's image route) was removed on 6 December 2026.
+All the image code (a test server, signed URLs, the image route) was removed on 6 December 2026.
 
 ## Turning tiles on the watch (Rot90): not worth it
 
@@ -153,7 +154,7 @@ with an 8 × 8 bit transpose.
   its own.
 - 90° steps also leave the map more crooked (below).
 
-The server turning tiles (16 steps today) stays.
+Turning the tiles off the watch stays.
 
 ## Rotation steps and prefetch (model)
 
@@ -189,7 +190,7 @@ Tiles per km of route (128 px tiles, 152 px margin): zoom 15: 7, zoom 16: 14.7, 
 
 ## Field tests (6 December 2026)
 
-On one Instinct 2, through the phone's Garmin Connect, tiles from the Worker and the tile origin.
+On one Instinct 2, through the phone's Garmin Connect, tiles from the test server of the time.
 
 | Build | Outside | Notes |
 |---|---|---|

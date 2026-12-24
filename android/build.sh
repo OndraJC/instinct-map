@@ -12,8 +12,7 @@
 #   android/build.sh -t       the core's unit tests
 #   android/build.sh -d       the companion's server on this PC (http://127.0.0.1:8770, data in core/build/dev):
 #                             the simulator's watch/build.sh -s talks to it as the watch to the phone
-# Toolchain: tools/setup-sdk.sh (once; JDK 21, Android SDK, Gradle in ~/Android). Comparing the server with
-# tile-origin/server.py: tools/parity.sh.
+# Toolchain: tools/setup-sdk.sh (once; JDK 21, Android SDK, Gradle in ~/Android).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here"

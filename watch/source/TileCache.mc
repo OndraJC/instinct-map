@@ -6,11 +6,10 @@ import Toybox.System;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
-// 1-bit map tiles. A tile arrives as JSON {"t": [5 strings]} (f=c: cut on the server): map-font rows
-// (tools/mapfont.py), string c holding rows c, c + 5, c + 10, ... joined with "\n". A line break moves 5 px down
-// with the map font, so string c drawn at y = c - 1 paints its rows in place: 5 drawText() calls fill a 1-bit
-// BufferedBitmap, the font doing the decoding (0.2 s a tile on the watch against 0.48 s for 128 rows cut here,
-// docs/instinct-tile-measurements.md).
+// 1-bit map tiles. A tile arrives as JSON {"t": [2 strings]} (f=k: the cells format, CellCode.kt): rows of
+// cells of 2 x 3 px in the map font (tools/cellfont.py), string c holding rows c, c + 2, ... joined with "\n". A line
+// break moves 6 px down with that font, so 2 drawText() calls fill a 1-bit BufferedBitmap, the font doing the
+// decoding (docs/instinct-tile-formats.md).
 class TileCache {
     var _font;
     var _bmps as Dictionary = {}; // key -> BufferedBitmap
@@ -24,11 +23,19 @@ class TileCache {
     var _seen as Dictionary = {}; // key -> the frame it was last drawn in
     var _loadK = null; // the prefetched tile being made from Storage
     var _loadTimer = new Timer.Timer();
+    var _keep as Dictionary = {}; // keys of tiles of the way ahead in memory (Prefetch): dropped last
+    // The screen just after the next turn of the map, drawn in advance (prepare): one bitmap instead of 4-9 tiles of
+    // 2.3 KB. At the turn it is shown at once, the new rotation's tiles come over it one by one.
+    var _next = null; // the bitmap
+    var _nextFor = null; // [z, r, the turn's point]
+    var _nextX as Number = 0; // its top left, px of the rotation's frame
+    var _nextY as Number = 0;
+    var _nextTodo as Array = []; // tx, ty of the tiles still to be drawn into it
     var pf; // Prefetch: the tiles of the next turns of the map in Storage
     var screenMissing as Number = 0; // tiles on screen not loaded (MapView.drawTiles)
 
     function initialize() {
-        _font = WatchUi.loadResource(Rez.Fonts.MapFont);
+        _font = WatchUi.loadResource(Rez.Fonts.CellFont);
         pf = new Prefetch(self);
     }
 
@@ -110,7 +117,8 @@ class TileCache {
             }
             // a response is parsed in app memory before the callback: make room first, but never by dropping a
             // tile on screen or one wanted before this one (that one would be fetched again at once, and so on)
-            if (!makeRoomFor(RESPONSE_MEMORY, rank, i - 1, TILE_CACHE)) {
+            if (!makeRoomFor(RESPONSE_MEMORY, rank, i - 1, TILE_CACHE, true) &&
+                    !makeRoomFor(RESPONSE_MEMORY, rank, i - 1, TILE_CACHE, false)) {
                 break;
             }
             _pending[k] = true;
@@ -120,28 +128,180 @@ class TileCache {
         }
         _pumping = false;
         pf.pump();
+        // nothing missing: the tiles ahead made into bitmaps already, as many as fit next to a download, so a turn of
+        // the map (turnTo) or the next row finds them drawn
+        if (screenMissing == 0 && _loadK == null && _nextTodo.size() > 0 && nextTile() != null) {
+            _loadK = "";
+            _loadTimer.start(method(:loadNext), storeDelayMs, false);
+        } else if (screenMissing == 0 && _loadK == null) {
+            var k = pf.nextToDraw();
+            if (k != null && makeRoomFor(RESPONSE_MEMORY + BITMAP_MEMORY, {}, 0, TILE_CACHE, true)) {
+                _keep[k] = true;
+                _loadK = k;
+                _loadTimer.start(method(:loadStored), storeDelayMs, false);
+            }
+        }
+    }
+
+    // The next turn of the map is near: route point i at world px x, y, to rotation r of rn. Its screen (screenBox) is
+    // drawn into _next while nothing else is to do, with a margin, most of it ahead: the map turns a second or two after
+    // the point (the match of the segment lags), and the position moves on while the tiles come.
+    function prepare(z as Number, x as Number, y as Number, r as Number, rn as Number, i as Number) as Void {
+        var f = _nextFor;
+        if (f != null && f[0] == z && f[1] == r && f[2] == i) {
+            return;
+        }
+        _next = null;
+        _nextFor = [z, r, i];
+        var b = screenBox(x, y, r, rn, z);
+        _nextX = b[5] - (NEXT - SCREEN) / 2;
+        _nextY = b[6] - NEXT_AHEAD;
+        _nextTodo = [];
+        for (var ty = b[2]; ty <= b[4]; ty++) {
+            for (var tx = b[1]; tx <= b[3]; tx++) {
+                _nextTodo.add([tx, ty]);
+            }
+        }
+    }
+
+    function dropNext() as Void {
+        _next = null;
+        _nextFor = null;
+        _nextTodo = [];
+    }
+
+    // the first tile still to be drawn into _next that is on the watch, or null
+    function nextTile() {
+        for (var i = 0; i < _nextTodo.size(); i++) {
+            var t = _nextTodo[i];
+            if (pf.holds(key(_nextFor[0], t[0], t[1], _nextFor[1]))) {
+                return t;
+            }
+        }
+        return null;
+    }
+
+    function loadNext() as Void {
+        _loadK = null;
+        var t = _nextTodo.size() > 0 ? nextTile() : null;
+        if (t == null) {
+            return;
+        }
+        if (_next == null) {
+            var need = TEXT_MEMORY + NEXT_MEMORY;
+            if (!makeRoomFor(need, {}, 0, 1000, true) && !makeRoomFor(need, {}, 0, 1000, false)) {
+                return; // the screen needs the memory now: again at the next update
+            }
+            _next = whiteBitmap(NEXT, NEXT_H);
+        } else if (!freeFor(TEXT_MEMORY)) {
+            return;
+        }
+        var k = key(_nextFor[0], t[0], t[1], _nextFor[1]);
+        var cut = cutOf(Application.Storage.getValue("p" + k));
+        _nextTodo.remove(t);
+        if (cut == null) {
+            pf.drop(k);
+            _nextTodo.add(t);
+        } else {
+            drawCut(_next, t[0] * TILE - _nextX, t[1] * TILE - _nextY, cut, _font);
+        }
+        pump();
+    }
+
+    // _next is the whole screen of rotation r at zoom z
+    function nextReady(z as Number, r as Number) as Boolean {
+        return _next != null && _nextTodo.size() == 0 && _nextFor[0] == z && _nextFor[1] == r;
+    }
+
+    // draws _next under the tiles of the screen whose top left is left, top; true when it covers all of it
+    function drawNext(dc, z as Number, r as Number, left as Number, top as Number) as Boolean {
+        if (!nextReady(z, r)) {
+            return false;
+        }
+        var x = _nextX - left;
+        var y = _nextY - top;
+        dc.drawBitmap(x, y, _next);
+        return x <= 0 && y <= 0 && x + NEXT >= SCREEN && y + NEXT_H >= SCREEN;
+    }
+
+    // The screen of the turned map (its tiles' keys): true when it is on the watch, all of it then drawn here, in one
+    // go: the display goes on showing the old map meanwhile, whose tiles make room. False: some tiles are still to
+    // come (Prefetch has them first on its list by now).
+    function turnTo(keys as Array) as Boolean {
+        var set = {};
+        for (var i = 0; i < keys.size(); i++) {
+            var k = keys[i];
+            if (_bmps[k] == null && !pf.holds(k)) {
+                return false;
+            }
+            set[k] = true;
+        }
+        var drawn = 0;
+        for (var i = 0; i < keys.size(); i++) {
+            var k = keys[i];
+            if (_bmps[k] != null) {
+                continue;
+            }
+            for (var j = 0; j < _lru.size() && full(DRAW_MEMORY); ) {
+                if (set[_lru[j]] != null) {
+                    j++;
+                } else {
+                    dropTile(_lru[j]);
+                }
+            }
+            if (full(DRAW_MEMORY)) {
+                break; // the rest one by one, after the turn
+            }
+            if (!makeStored(k)) {
+                return false;
+            }
+            drawn++;
+        }
+        debugTurn(drawn);
+        return true;
+    }
+
+    // no room for one more tile
+    function full(need as Number) as Boolean {
+        return _lru.size() >= TILE_CACHE || System.getSystemStats().freeMemory < need;
+    }
+
+    // tile k from Storage into a bitmap; false if it is gone from there
+    function makeStored(k as String) as Boolean {
+        var t0 = System.getTimer();
+        var cut = cutOf(Application.Storage.getValue("p" + k));
+        if (cut == null) {
+            pf.drop(k); // downloaded instead
+            return false;
+        }
+        var t1 = System.getTimer();
+        _bmps[k] = cutBitmap(cut, _font);
+        _lru.add(k);
+        _seen[k] = _frame; // in use until the next screen update has drawn it (or not)
+        debugStore(k, t1 - t0, System.getTimer() - t1);
+        return true;
     }
 
     function loadStored() as Void {
         var k = _loadK;
         _loadK = null;
-        if (k == null || _bmps[k] != null || !pf.holds(k) || !queued(k)) {
+        var ahead = k != null && _keep[k] != null && !queued(k);
+        if (k == null || _bmps[k] != null || !pf.holds(k) || !(ahead || queued(k))) {
             // made meanwhile, or no longer wanted (the map turned, Prefetch dropped it): the next one at once
             WatchUi.requestUpdate();
             return;
         }
-        makeRoom(12000);
-        var t0 = System.getTimer();
-        var cut = cutOf(Application.Storage.getValue("p" + k));
-        var t1 = System.getTimer();
-        if (cut != null) {
-            _bmps[k] = cutBitmap(cut, _font);
-            _lru.add(k);
-            _seen[k] = _frame; // in use until the next screen update has drawn it (or not)
-            debugStore(k, t1 - t0, System.getTimer() - t1);
-        } else {
-            pf.drop(k); // gone from Storage: downloaded instead
+        if (ahead) {
+            if (makeRoomFor(RESPONSE_MEMORY + BITMAP_MEMORY, {}, 0, TILE_CACHE, true)) {
+                makeStored(k);
+                pump(); // the next one; nothing new to show
+            }
+            return;
         }
+        if (!roomOnScreen(DRAW_MEMORY)) {
+            return; // the screen's other tiles need the memory: never one of them for another, back and forth
+        }
+        makeStored(k);
         WatchUi.requestUpdate(); // the next update asks for the next one
     }
 
@@ -172,8 +332,8 @@ class TileCache {
         } else {
             debugFail(k, code);
             if (rotated && code == 503) {
-                // the server that turns tiles is down (the Worker answers 503 without it; 504 / 502 for a slow or
-                // failed tile, tried again): north up meanwhile, those tiles the Worker still makes itself
+                // the server that turns tiles is down (503; 504 / 502 for a slow or
+                // failed tile, tried again): north up meanwhile
                 app().rotationDown();
             }
             _failed[k] = System.getTimer() + (code == 404 ? 600000 : 10000);
@@ -184,13 +344,13 @@ class TileCache {
 
     // drops least recently drawn tiles that are not in use (drawn in the last frame) and not wanted before
     // queue place `before` (rank: key -> place), until `need` bytes are free and fewer than `cap` tiles are
-    // held; false if it cannot
-    function makeRoomFor(need as Number, rank as Dictionary, before as Number, cap as Number) as Boolean {
+    // held; false if it cannot. keep: not those of the way ahead either (_keep)
+    function makeRoomFor(need as Number, rank as Dictionary, before as Number, cap as Number, keep as Boolean) as Boolean {
         var j = 0;
         while (j < _lru.size() && (_lru.size() >= cap || System.getSystemStats().freeMemory < need)) {
             var k = _lru[j];
             var q = rank[k];
-            if (_seen[k] == _frame || (q != null && q < before)) {
+            if (_seen[k] == _frame || (q != null && q < before) || (keep && _keep[k] != null)) {
                 j++;
                 continue;
             }
@@ -201,14 +361,37 @@ class TileCache {
 
     // for Prefetch: makeRoomFor without a limit on the number of tiles
     function freeFor(need as Number) as Boolean {
-        return makeRoomFor(need, {}, 0, 1000);
+        return makeRoomFor(need, {}, 0, 1000, true) || makeRoomFor(need, {}, 0, 1000, false);
     }
 
-    // drops least recently drawn tiles, in use or not, until one more fits and `free` bytes (at least 6000) are free
+    // room for one more tile of the screen without dropping another of it: tiles off screen go, those of the way ahead
+    // later, then the bitmap of the turn (_next)
+    function roomOnScreen(need as Number) as Boolean {
+        if (freeFor(need) && _lru.size() < TILE_CACHE) {
+            return true;
+        }
+        dropNext();
+        return freeFor(need) && _lru.size() < TILE_CACHE;
+    }
+
+    // drops least recently drawn tiles, in use or not, until one more fits and `free` bytes (at least 8000) are free
     function makeRoom(free as Number) as Void {
-        var need = free > 6000 ? free : 6000;
+        var need = free > 8000 ? free : 8000;
+        roomOnScreen(need); // what the screen does not need first
         while (_lru.size() > 0 && (_lru.size() >= TILE_CACHE || System.getSystemStats().freeMemory < need)) {
             dropTile(_lru[0]);
+        }
+    }
+
+    // the map has turned to rotation r: the bitmaps of the others are of no more use
+    function dropOthers(r as Number) as Void {
+        var end = "/" + r;
+        for (var j = _lru.size() - 1; j >= 0; j--) {
+            var k = _lru[j] as String;
+            var n = k.length();
+            if (!end.equals(k.substring(n - end.length(), n))) {
+                dropTile(k);
+            }
         }
     }
 
@@ -222,6 +405,8 @@ class TileCache {
         _bmps = {};
         _lru = [];
         _seen = {};
+        _keep = {};
+        dropNext();
         _failed = {};
     }
 }
@@ -246,22 +431,33 @@ function cutOf(data) {
     return data instanceof Array && data.size() == CUT_N ? data : null;
 }
 
-// a tile cut on the server (CUT_N strings, tile-origin/fontcode.py cut_rows) drawn into a 1-bit bitmap. The
+// a tile (CUT_N strings, CellCode.kt) drawn into a 1-bit bitmap. The
 // background must stay transparent: an opaque one fills each text line's box over the other strings' rows
 function cutBitmap(cut as Array, font) as Graphics.BufferedBitmap {
+    var bmp = whiteBitmap(TILE, TILE);
+    drawCut(bmp, 0, 0, cut, font);
+    return bmp;
+}
+
+function whiteBitmap(w as Number, h as Number) as Graphics.BufferedBitmap {
     // Connect IQ 4+ (Instinct 3) has only createBufferedBitmap(); the Instinct 2 (3.4) only the constructor
-    var opts = {:width => TILE, :height => TILE};
+    var opts = {:width => w, :height => h};
     var bmp = (Graphics has :createBufferedBitmap)
         ? Graphics.createBufferedBitmap(opts).get() as Graphics.BufferedBitmap
         : new Graphics.BufferedBitmap(opts);
     var dc = bmp.getDc();
     dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_WHITE);
     dc.clear();
+    return bmp;
+}
+
+// a tile's strings drawn into bmp with its top left at x, y
+function drawCut(bmp as Graphics.BufferedBitmap, x as Number, y as Number, cut as Array, font) as Void {
+    var dc = bmp.getDc();
     dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
     for (var c = 0; c < CUT_N; c++) {
-        dc.drawText(0, c + ROW_DY, font, cut[c] as String, Graphics.TEXT_JUSTIFY_LEFT);
+        dc.drawText(x, y + CELL_H * c + ROW_DY, font, cut[c] as String, Graphics.TEXT_JUSTIFY_LEFT);
     }
-    return bmp;
 }
 
 // a tile request (autoplay builds: delayed as over Bluetooth, AutoPlay.mc)
@@ -277,7 +473,7 @@ function tileRequest(q as Dictionary, cb) as Void {
 // tile z/x/y on rotation r of rn (0: north up) for owner (TileCache or Prefetch), whose done(k, code, data, extra)
 // gets the response
 function requestTile(owner, k as String, z as Number, x as Number, y as Number, r as Number, rn as Number, extra) as Void {
-    var q = {"z" => z, "x" => x, "y" => y, "f" => "c"};
+    var q = {"z" => z, "x" => x, "y" => y, "f" => "k"};
     if (r != 0) {
         q["r"] = r;
         q["rn"] = rn;
@@ -353,6 +549,16 @@ function debugStored() as Void {
 
 (:noautoplay)
 function debugStored() as Void {
+}
+
+// AP TURN n: tiles drawn in one go at a turn of the map
+(:autoplay)
+function debugTurn(n as Number) as Void {
+    System.println("AP TURN " + n + " free " + System.getSystemStats().freeMemory + " tiles " + app().tiles.count());
+}
+
+(:noautoplay)
+function debugTurn(n as Number) as Void {
 }
 
 (:autoplay)

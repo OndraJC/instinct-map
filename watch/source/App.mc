@@ -28,13 +28,14 @@ class InstinctMapApp extends Application.AppBase {
     var fix; // Fix or null
     // Rotating map (menu "Rotate map", off = classic north up, position in the middle): near a shown route the
     // map is turned by rotation `rot` of `rotN` from the server's plan for the segment the position is on
-    // (route up; the plan has each turn already split into steps of its own, tile-origin/rotation.py) and the
+    // (route up; the plan has each turn already split into steps of its own, Rotation.kt) and the
     // position drawn lower (ROUTE_UP_Y). Without a route or off it: north up, the position in the middle.
     var rotate as Boolean = true;
     var rot as Number = 0;
     var rotN as Number = 1;
     var turned as Boolean = false; // the map is turned (the position drawn lower)
     var rotDownUntil = null; // System.getTimer() until which rotated tiles are not asked for (server down)
+    var _turnAt = null; // System.getTimer() since when the map should be turned by another rotation (turnHeld)
     var _seg as Number = -1; // the route segment last matched to the position
     var guess = null; // before the first fix: [x, y] world px of a likely position (guessPosition), or null
     var heading; // HeadingFilter: the position arrow's direction
@@ -148,9 +149,50 @@ class InstinctMapApp extends Application.AppBase {
         }
         var p = fix != null ? [fix.x, fix.y] : view.centre();
         var seg = nearestSegment(p[0], p[1]);
+        var r = seg >= 0 ? route.rotationAt(seg) : 0;
+        if (seg >= 0 && turned && rotN == route.rotN && r != rot && turnHeld(p, r)) {
+            return; // the map as it is, not a white one, until the turned one is here
+        }
+        _turnAt = null;
         turned = seg >= 0;
-        rot = turned ? route.rotationAt(seg) : 0;
+        if (r != rot) {
+            tiles.dropOthers(r);
+        }
+        rot = r;
         rotN = route.rotN;
+        // the screen after the next turn drawn in advance
+        var k = turned ? route.nextTurn(seg) : -1;
+        if (k >= 0 && (tiles._next == null || !tiles.nextReady(view.zoom, r))) { // not while the last one is shown
+            var i = route.rotPlan[k];
+            var dx = (route.xs[i] - p[0]).toFloat();
+            var dy = (route.ys[i] - p[1]).toFloat();
+            var near = TURN_NEAR_M / Geo.metresPerPx(p[1]);
+            if (dx * dx + dy * dy < near * near) {
+                tiles.prepare(view.zoom, route.xs[i], route.ys[i], route.rotPlan[k + 1], rotN, i);
+            }
+        }
+    }
+
+    // the turn of the map to rotation r at world px p has to wait for tiles (at most TURN_HOLD_MS)
+    function turnHeld(p as Array, r as Number) as Boolean {
+        var now = System.getTimer();
+        if (_turnAt == null) {
+            _turnAt = now;
+        }
+        if (now - _turnAt >= TURN_HOLD_MS) {
+            return false;
+        }
+        if (tiles.nextReady(view.zoom, r)) {
+            return false; // drawn in advance
+        }
+        var b = screenBox(p[0], p[1], r, rotN, view.zoom);
+        var keys = [];
+        for (var ty = b[2]; ty <= b[4]; ty++) {
+            for (var tx = b[1]; tx <= b[3]; tx++) {
+                keys.add(tiles.key(view.zoom, tx, ty, r));
+            }
+        }
+        return !tiles.turnTo(keys);
     }
 
     // how far along segment i (0..1) x, y projects

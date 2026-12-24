@@ -4,7 +4,7 @@ grab the watch from the screen, then join the frames with their real timing and 
     python3 tools/record_tour.py [out.gif]     (from watch/; default ../docs/demo.gif)
 
 Needs: Hyprland (hyprctl sends the keys to the simulator window, grim grabs it), ffmpeg, Pillow, the local backend
-(tile-origin/run.sh) with trip-demo.gpx active, and the simulator's Instinct 2 with more memory for the autoplay
+(android/build.sh -d) with a trip-demo.gpx of your own active, and the simulator's Instinct 2 with more memory for the autoplay
 code (README.md, "Recording the demo GIF"). A frame is grabbed only while the simulator's workspace is shown and
 no floating window covers the watch: grim takes whatever is on the screen there.
 """

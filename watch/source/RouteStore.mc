@@ -9,7 +9,7 @@ class RouteStore {
     var name as String = "";
     var xs = null; // Array<Number>, world px
     var ys = null;
-    // route up: rotation steps and the plan [point index, rotation, ...] (tile-origin/rotation.py)
+    // route up: rotation steps and the plan [point index, rotation, ...] (Rotation.kt)
     var rotN as Number = 1;
     var rotPlan = null;
     var status as String = "";
@@ -56,7 +56,7 @@ class RouteStore {
         }
         _busy = true;
         status = "route..";
-        Communications.makeWebRequest(API_BASE + "/api/watch/i2/route", {"have" => ver, "rn" => rotSteps}, {
+        Communications.makeWebRequest(API_BASE + "/api/watch/i2/route", {"have" => ver, "rn" => rotSteps, "ramp" => 0}, {
             :method => Communications.HTTP_REQUEST_METHOD_GET,
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON,
             :headers => API_HEADERS,
@@ -123,6 +123,16 @@ class RouteStore {
             }
         }
         return r;
+    }
+
+    // the place in the plan of the first turn after segment i, -1: none
+    function nextTurn(i as Number) as Number {
+        for (var k = 0; rotPlan != null && k + 1 < rotPlan.size(); k += 2) {
+            if (rotPlan[k] > i) {
+                return k;
+            }
+        }
+        return -1;
     }
 
     function clear() as Void {

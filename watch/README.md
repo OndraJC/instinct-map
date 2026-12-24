@@ -1,39 +1,27 @@
 # Instinct Map (Instinct 2 watch app)
 
-**Needs a server**: either the Android companion on your phone ([../android](../android/README.md), `build.sh -m`;
-alpha) or a deployed cloud backend ([../docs/infrastructure.md](../docs/infrastructure.md),
-`build.sh -c`). The watch has nothing to show without one of them. Early stage, for testing only.
+**Needs the Android app** ([../android](../android/README.md)): the watch has nothing to show without it.
 
 A standalone Connect IQ **watch app** for the Instinct 2: records a run, walk or bike ride, shows a 1-bit map with the
-active route from the backend (north up, or near the route turned so the route ahead points up), and
-pans/zooms like Garmin's own non-touch watches. It talks to the Worker (`../worker`, a `build.sh -c` build); the
-route-up map tiles come from the tile origin (`../tile-origin`), see [../docs/infrastructure.md](../docs/infrastructure.md).
-In the simulator it can also use `../tile-origin/run.sh` on the same PC as its whole backend.
+active route from the phone (north up, or near the route turned so the route ahead points up), and
+pans/zooms like Garmin's own non-touch watches. It talks to the app on the phone at `http://127.0.0.1:8770`, through
+Garmin Connect; in the simulator, to the same server on the PC.
 
-Status: **early stage**, a prototype tested on one Instinct 2 with the cloud backend (walks and rides, December
-2026); the Android companion works with it too (a first test). The Android variant (`-m`) also has test builds for the Instinct 2X Solar, the Instinct 3 Solar 45/50 mm and the Instinct E 45 mm
-(`DEVICES=all`), run only in the simulator.
+Status: **early stage**, a first test on one Instinct 2 with a phone. It also has test builds for the Instinct 2X
+Solar, the Instinct 3 Solar 45/50 mm and the Instinct E 45 mm (`DEVICES=all`), run only in the simulator.
 
 ```bash
-../tile-origin/run.sh                 # local backend on http://127.0.0.1:8770/ (web manager: upload GPX, pick the active route)
+../android/build.sh -d                # the server on this PC, http://127.0.0.1:8770/ (add a GPX, make it active)
 ./build.sh -s                         # build (debug) and run in the simulator
 ./build.sh -a                         # autoplay: a Run mode button script, screenshots land in bin/shots/
 ./build.sh -a map                     # the same for Map mode (-a walk: Walk, -a bike: Bike, -a rot: the rotating map)
-python3 tools/record_tour.py         # the tour in ../docs/demo.gif (build.sh -a tour; see "Recording the demo GIF")
+python3 tools/record_tour.py          # the tour in ../docs/demo.gif (build.sh -a tour; see "Recording the demo GIF")
 ./build.sh -r                         # release build (no demo walk)
-INSTINCT_API_BASE=https://map.example.com ./build.sh -c -s   # against your deployed Worker in the simulator
-INSTINCT_API_BASE=https://map.example.com \
-CF_ACCESS_CLIENT_ID=... CF_ACCESS_CLIENT_SECRET=... ./build.sh -c -r   # the build for the watch
-./build.sh -m -r                      # the build for the Android companion: bin/InstinctMap-phone-instinct2.prg
+./build.sh -m -r                      # the build for the watch: bin/InstinctMap-phone-instinct2.prg
 DEVICES=all ./build.sh -m -r          # ... plus the Instinct 2X Solar, 3 Solar and E 45 mm test builds
 ```
 
-Copy `bin/InstinctMap.prg` (or the `-m` build's `bin/InstinctMap-phone-<device>.prg`) to `GARMIN/Apps` on the
-watch (USB). `-c` combines with the others. With
-`CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET` set (a Cloudflare Access service token) it compiles them into
-the PRG, so such a PRG must not be shared. Without `-c`, `source-local/Backend.mc` points at
-`http://127.0.0.1:8770` (plain HTTP works in the simulator and, on the watch, to the Android companion through Garmin
-Connect).
+Copy `bin/InstinctMap-phone-<device>.prg` to `GARMIN/Apps` on the watch (USB).
 
 Requirements: the Connect IQ SDK (the script reads `~/.Garmin/ConnectIQ/current-sdk.cfg`) and a developer key
 (`KEY=path/to/key.der`; without it one is generated in `.keys/`).
@@ -79,6 +67,10 @@ the widest likely ones (123.45, 23:59 / 10:00, 1:23:45, 188) to check they fit.
 
 ## How the map gets to the watch: tiles as text
 
+The app now uses the **cells format** (`f=k`, `CellCode.kt`, font `tools/cellfont.py`): 2 x 3 px cells, 2 strings a
+tile, about 40% of the bytes and half the font memory; see [../docs/tile-formats.md](../docs/tile-formats.md). The
+rest of this section describes the row format (`f=c`) it grew from.
+
 Why not images: the simulator sends `makeImageRequest` through Garmin's image service, so it never reaches
 a server on this PC (a request to `127.0.0.1` returns 200/404 with no data and never arrives), and on the
 watch a downloaded image costs **2 bits per pixel** although the screen has one. On the real watch Garmin's
@@ -94,7 +86,7 @@ its pixel rows as strings, concatenated, written in a custom **map font** (`tool
 | U+0200 + i | a white run of the i-th run length (advance only); U+0200 (8 px) is also a blank row |
 | U+0300 + i | a black run of the i-th run length |
 
-Run lengths 8..16, then 24, 32, … 128 (i = 0..22, `run_glyph` in `../tile-origin/fontcode.py`); a longer run is sent
+Run lengths 8..16, then 24, 32, … 128 (i = 0..22, `runGlyph` in `FontCode.kt`); a longer run is sent
 as the longest of them that fits, and what is left under 8 px starts the next literal. Mostly-white map rows
 compress well (runs), and the native text renderer does all the work.
 
@@ -128,7 +120,7 @@ tiles first.
 
 ## Map and route
 
-- Fixed zoom levels 11–17 (`Config.mc`), the backend's tile grid is 128 px on each Web Mercator zoom.
+- Fixed zoom levels 11–17 (`Config.mc`), the server's tile grid is 128 px on each Web Mercator zoom.
 - Tiles on screen first (nearest the centre first), then the ring around the screen as far as the cache
   (12 tiles) allows; least recently drawn tiles are dropped first. Two downloads at a time. A download never
   drops a tile drawn in the last screen update or one wanted before it (`TileCache.makeRoomFor`): it waits
@@ -136,7 +128,7 @@ tiles first.
   fetched the same 58 tiles 9,899 times in a minute. With a 3 × 3 tile screen (9 tiles) one tile, the one
   farthest from the position, may not fit next to a download: "no map" until the map moves.
 - The route: `GET /api/watch/i2/route?have=<version>`, Web Mercator pixels at zoom 20 as deltas, kept in
-  Storage; the reply says when to ask again (60 s while the web manager was used in the last 15 minutes, else 20 min).
+  Storage; the reply says when to ask again (30 s while the app's page is in use, else 10 min).
   Drawn as a 5 px black line in a white halo with white chevrons every 16 px.
 - The position arrow is always an arrow: the direction of travel while moving, the compass when standing,
   with hysteresis between the two (`Heading.mc`, written by the author, not taken from BreadcrumbDataField).
@@ -149,22 +141,22 @@ Menu **Rotate map**: on (default), near a route that is shown, the map turns so 
 up and the position is drawn 70% down the screen (`ROUTE_UP_Y`, as the datafield) so more of what is ahead is
 in view. Without a route, off it (> 1 km), with the route hidden (Map) or with the menu off: the classic map,
 north up, the position in the middle. The turn never comes from the compass (too slow on the Instinct) nor
-from the movement: only from the route, so all of it is worked out on the server in advance.
+from the movement: only from the route, so all of it is worked out on the phone in advance.
 
-- **Plan** (server, once per route: `../tile-origin/rotation.py`, `../worker/src/instinct/rotation.ts`, identical):
+- **Plan** (phone, once per route: `android/core` `Rotation.kt`):
   16 rotations of 22.5° (`ROT_N`), or 8 of 45° when the watch asks for `rn=8` (the app does since 6 December
   2026, `rotSteps` in `Config.mc`: half the turns of the map). Dynamic programming over the route segments picks one rotation per segment,
   minimising `metres × (misalignment / 45°)²` plus `SWITCH_M` (800 m) per turn: a corner turns the map once,
   at the corner; wiggles and short detours (a 300 m leg at 90°) do not. Test routes: 0–2 turns on 2.6–6.5 km,
   6 on the 7 km Bled loop.
-- **Ramps** (server, `with_ramps` / `withRamps`): a turn is not one jump but the steps between, centred on the
+- **Ramps**: the app now asks for none (`ramp=0`): each turn is one jump, drawn in advance. With ramps, a turn is the steps between, centred on the
   turn's point, 20 m per step and at most 120 m (`RAMP_*`), at most half the way to the turns before and after:
   a 90° corner turns one step 30 m and 10 m before it and 10 m and 30 m after. Each step gets a route point of
   its own (added on the segment, collinear), so the plan says just "from point i on, rotation r". The Bled
   loop: 186 points + 29 added, 33 plan entries. The route reply carries `"rn": 16` and `"rr": [point index,
-  rotation, ...]`; the watch sends the `rn` it holds, and a plan of other steps makes the server send the
+  rotation, ...]`; the watch sends the `rn` it holds, and a plan of other steps makes the phone send the
   route again.
-- **Size**: at most 300 points including the added ones (`instinctRoute` / `watch_points`): a route whose ramp
+- **Size**: at most 300 points including the added ones (`Routes.watchPoints`): a route whose ramp
   points do not fit is simplified more, down to 150 points; with very many turns even then (e.g. 80 sharp
   turns in 160 km) it is sent without ramps and the map turns at once at each turn. The 64 km test loop:
   232 + 58 = 290 points.
@@ -177,13 +169,11 @@ from the movement: only from the route, so all of it is worked out on the server
   small filled north arrow at the bottom right shows the angle); entering pan mode keeps the map where it is;
   pan buttons move along the screen's axes; a panned map keeps its turn.
 - **Tiles**: each rotation has its own tile grid (frame `u = x cos θ + y sin θ`, `v = −x sin θ + y cos θ`), so
-  the watch still draws tiles axis-aligned. `GET /api/watch/i2/tile?...&r=&rn=`; the tile origin turns the
-  colour source (bicubic) before the 1-bit conversion; the Worker forwards and caches (`-rotN.r` keys) but does
-  not turn tiles itself. `warm.py` warms each stretch on its rotation's grid, both rotations around each step
+  the watch still draws tiles axis-aligned. `GET /api/watch/i2/tile?...&r=&rn=`; the phone turns the
+  colour source (bicubic) before the 1-bit conversion. `Warm.kt` pre-loads each stretch on its rotation's grid, both rotations around each step
   (the Bled loop: ~1,000 tiles at zoom 12–17).
-- **Fallback**: a rotated tile answered 503 (the Worker without the tile origin; a slow tile is 504, retried)
-  switches to the classic north-up map for 5 minutes (`ROT_RETRY_MS`, toast "North up for now"); north-up
-  tiles the Worker still makes itself.
+- **Fallback**: a rotated tile answered 503 (a slow tile is 504, retried)
+  switches to the classic north-up map for 5 minutes (`ROT_RETRY_MS`, toast "North up for now").
 - Labels are turned with the map (OpenTopoMap is a picture): upside down when heading south.
 - Every step is a new tile grid: 4–6 new tiles on screen, loaded nearest the position first; the rest of the
   screen is white until they arrive. In the simulator (a tile in ~10 ms) every step was in place within a
@@ -214,7 +204,7 @@ from the movement: only from the route, so all of it is worked out on the server
 ## Recording the demo GIF
 
 `../docs/demo.gif` is `build.sh -a tour` (`AutoPlay.mc`) run and recorded by `tools/record_tour.py`, with the
-local backend (`tile-origin/run.sh`) and a route of your own active (the GIF: a 62 km loop Bled - Bohinj - Bled;
+dev server (`android/build.sh -d`) and a route of your own active (the GIF: a 62 km loop Bled - Bohinj - Bled;
 another route with a gentle bend needs the tour's `seg` line changed). The tour's buttons are pressed in the simulator itself, so the menus move as
 on the watch: the script prints `key <button>`, and `record_tour.py` sends that key to the simulator window
 (`hyprctl`). The menu (a hold of UP) is opened by the script. The watch region of the simulator window is grabbed
@@ -224,7 +214,7 @@ marked. The tour makes the simulator as slow as the watch:
 - each tile from Storage waits 0.4 s (`store 400`).
 
 In the GIF the screen is complete 2.5 s after the map turns at the bend: prefetch had the tiles past it in
-Storage. Before recording, the tiles of that stretch were fetched once through the local backend, so that a
+Storage. Before recording, the tiles of that stretch were fetched once through the dev server, so that a
 slow OpenTopoMap (a source tile timed out after 20 s in one test run) does not hold up the recording.
 
 The autoplay test code takes 12.7 KB of app memory (free at start: release 40.3 KB, debug 36.0 KB, autoplay
