@@ -74,8 +74,9 @@ rest of this section describes the row format (`f=c`) it grew from.
 
 Why not images: the simulator sends `makeImageRequest` through Garmin's image service, so it never reaches
 a server on this PC (a request to `127.0.0.1` returns 200/404 with no data and never arrives), and on the
-watch a downloaded image costs **2 bits per pixel** although the screen has one. On the real watch Garmin's
-image service never fetches from our hosts either (`../docs/measurements.md`).
+watch a downloaded image costs **2 bits per pixel** although the screen has one. Garmin's
+service can't reach the phone's 127.0.0.1, and it never fetched from the test servers of the time either
+(`../docs/measurements.md`).
 
 Instead `makeWebRequest` (JSON, reaches localhost fine) brings a tile as `{"t": rows, "n": [row lengths]}`:
 its pixel rows as strings, concatenated, written in a custom **map font** (`tools/mapfont.py`, `resources/fonts/`) and drawn with `drawText()` into a 1-bit

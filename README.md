@@ -47,9 +47,17 @@ watch/build.sh -s        # build the watch app and run it in the simulator; the 
 
 ## The key ideas
 
-- **A map tile is text.** Connect IQ 3.4 can't make a bitmap from bytes, and the image API doesn't fetch from our
-  servers. So the phone writes each tile as characters of a custom font, one glyph for a small cell pattern or a
-  run of blank or black cells. The watch draws them with `drawText()` into a bitmap: the font is the decoder.
+- **A map tile is text.** Connect IQ 3.4 can't make a bitmap from bytes. We tried ready-made images too: they draw
+  fastest (10–17 ms a tile), but take about twice the memory, and the watch gets them only through Garmin's cloud
+  image service, which can't reach an app on your phone ([measurements](docs/measurements.md)). So the phone writes
+  each tile as characters of a custom font, one glyph for a small cell pattern, a frequent pair or a run of blank or
+  black cells. The watch draws them with `drawText()` into a bitmap: the font is the decoder.
+
+  <img src="docs/tile-as-text.png" width="720" alt="A 128 px map tile at Lake Bled as the watch shows it; the same tile with each character of its text coloured by kind; and a piece of one row enlarged with its characters">
+
+  *A real tile at Lake Bled, 929 characters. [All 150 glyphs of the font](docs/how-it-works.md#tiles-as-text-in-a-custom-font).
+  Map data © OpenStreetMap contributors, SRTM; map style © OpenTopoMap (CC-BY-SA).*
+
 - **The phone turns the map.** The watch can't rotate bitmaps. The phone plans the map's rotation along the route
   (steps of 45°, one jump per turn) and serves tiles on each rotation's own grid.
 - **Prefetch along the route.** Bluetooth through the phone takes about 1.3 s per tile. The watch keeps the next

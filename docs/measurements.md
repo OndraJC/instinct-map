@@ -17,7 +17,8 @@ The goal: make the route-up map usable while riding, with tiles ready soon after
   memory. More tiles fit in Storage (54 instead of 45) and the download takes the same time. The app uses it since
   6 December 2026 (`f=c`, below).
 - **Images (`makeImageRequest`) can't be used.** They would draw in about 10–17 ms, but Garmin's image service never
-  fetches them from our hosts: every request failed, in the simulator and on the watch.
+  fetched them from our test servers: every request failed, in the simulator and on the watch. (Nor could it reach
+  the phone, which serves the tiles now.)
 - **Turning tiles on the watch (90° steps) is not worth it.** Turning costs more than drawing, and two turned tiles
   in one callback trip the watchdog.
 - **Prefetch** (since 6 December 2026): the watch keeps the next 30 tiles along the route in Storage, worked

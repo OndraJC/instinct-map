@@ -23,17 +23,32 @@ Instinct 2 ──Bluetooth── Garmin Connect ──HTTP 127.0.0.1── Insti
 
 ## Tiles as text in a custom font
 
-The app now sends the **cells format** ([tile-formats.md](tile-formats.md)): the same idea with 2 x 3 px cells.
-This and the next section describe the row format it grew from, and why a font is the decoder.
+The map on the watch is text. The phone cuts each 1-bit tile into cells of 2 x 3 px and writes them as characters of
+a font made for it (`CellCode.kt`); the watch only draws that text. These are all 150 glyphs of the font
+(the runs drawn at a smaller scale):
+
+![The 150 glyphs of the map font: 64 cell patterns, 32 frequent pairs, 27 runs of black cells and 27 runs of blank cells](font-glyphs.png)
+
+A real tile at Lake Bled, taken apart into its characters. The two-digit labels are the codes of characters that can't be
+printed; a blank rest of a row needs no character at all:
+
+![A map tile as the watch shows it, the same tile with its characters coloured by kind, and a piece of one row enlarged with its characters](tile-as-text.png)
+
+*Map data © OpenStreetMap contributors, SRTM; map style © OpenTopoMap (CC-BY-SA). Both pictures are made by
+`watch/tools/font_pictures.py`.*
+
+This **cells format** and its numbers are in [tile-formats.md](tile-formats.md). The rest of this section and the next one
+describe the row format it grew from, and why a font is the decoder.
 
 A map tile has to reach the watch over `makeWebRequest` (JSON) and end up as a bitmap. Connect IQ 3.4 makes that
 hard:
 
 - **No API makes a bitmap from bytes.** Setting pixels one by one (`drawPoint`) trips the watchdog ("Code
   Executed Too Long") after 1–3 thousand pixels, and a 128 px tile has 16,384.
-- **Images (`makeImageRequest`) don't work for this.** A downloaded image takes 2 bits per pixel. The request goes through Garmin's cloud image service,
-  which never fetched an image from our hosts: every request failed, in the simulator and on the watch, while
-  public images on other hosts worked.
+- **Images (`makeImageRequest`) don't work for this.** We tried: a ready image draws in 10–17 ms, but takes 2 bits per
+  pixel, about twice the memory of a drawn tile. And the request goes through Garmin's cloud image service, which
+  can't reach the phone's 127.0.0.1. It didn't fetch from the test servers we had at the time either, only from some
+  public sites ([measurements](measurements.md#images-imgprobe-dropped)).
 - **The text renderer is fast native code.** `drawText()` with a custom bitmap font draws thousands of glyphs
   in one call.
 
