@@ -45,7 +45,7 @@ class RouteStore {
 
     // called every second
     function tick() as Void {
-        if (!_busy && System.getTimer() - _due >= 0) {
+        if (!_busy && System.getTimer() - _due >= 0 && !quiet()) {
             check();
         }
     }

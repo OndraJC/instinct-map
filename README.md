@@ -7,9 +7,8 @@ watch records your run, walk or ride and shows a black-and-white OpenTopoMap map
 map turns so the route ahead points up. No account and no server: the phone does everything.
 
 > [!WARNING]
-> **Early stage, for testing only.** A prototype with a first test on one real Android phone and Instinct 2
-> (December 2026); the newest changes (faster map turns, planning on the phone) are tested in the simulator and
-> emulator only. Expect rough edges: no turn alerts, no off-route alerts, battery use not measured.
+> **Early stage, for testing only.** A prototype, tested on one real Android phone and one Instinct 2 (December
+> 2026); the other watches only in the simulator. Expect rough edges: no turn alerts, no off-route alerts, battery use not measured.
 
 <p>
   <img src="docs/demo.gif" width="56%" alt="The app in the simulator, each pressed button marked: Run, the map before the start, a run through one 45° bend of the route-up map with tiles as slow as on the watch, the data page, zooming out from the menu, pause, save and the summary">

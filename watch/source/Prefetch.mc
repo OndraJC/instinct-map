@@ -239,7 +239,7 @@ class Prefetch {
         }
         _pumping = true;
         var c = _cache;
-        while (c._inFlight < TILE_REQUESTS && c.screenMissing == 0) {
+        while (!quiet() && c._inFlight < TILE_REQUESTS && c.screenMissing == 0) {
             var i = nextWanted();
             if (i < 0 || !c.freeFor(RESPONSE_MEMORY)) {
                 break;

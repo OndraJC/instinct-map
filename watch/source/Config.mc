@@ -55,6 +55,12 @@ const NEXT_AHEAD = 20;
 const NEXT_MEMORY = 5000; // that bitmap
 const TEXT_MEMORY = 6500; // free app memory to read a tile from Storage and draw it into a bitmap there already
 
+// The watch sends a saved activity to the phone at once, over the Bluetooth link the map uses; with requests in the way
+// it may report "Failed" (the activity itself is saved). So none are started this long after Save...
+const SAVE_QUIET_MS = 60000;
+// ...and after the pause menu opens, for those under way to end before Save
+const PAUSE_QUIET_MS = 10000;
+
 const TRACK_MAX = 300; // breadcrumb points kept; halved when full
 const TRACK_STEP_M = 8; // a new breadcrumb point after this many metres
 

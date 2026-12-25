@@ -54,7 +54,8 @@ watch's last known position if it is under an hour old, else on the phone's (the
 reports with the weather, `guessPosition` in `App.mc`), else the route start, else Prague. After Save a
 summary shows the total time, distance, average pace (Bike: average speed, "AVG SPD") and average heart rate (laid out like the data page: a
 check mark in the disc, a grid without lines below the sub-window, clear of the corners); any button returns to
-the map. Everything is drawn over the map with a white outline; in
+the map. The watch sends the saved activity to the phone over the same Bluetooth link, so the app starts no request for a
+minute after Save (`SAVE_QUIET_MS`, nor for 10 s after the pause menu opens); a new activity ends the wait. Everything is drawn over the map with a white outline; in
 Pan / Zoom the sub-window shows the current mode as a pictogram (magnifier, ↔, ↕) with four dots for the
 cycle (three in Run / Walk / Bike), and nothing in "map only". The scale bar shows for 3 s after a zoom change; "no GPS" stays on
 while there is no position or none came for 5 s. The data page follows the Instinct 2's own Walk activity screen

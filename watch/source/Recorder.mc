@@ -24,6 +24,7 @@ class Recorder {
             });
         }
         _session.start();
+        quietUntil = null;
         buzz(2);
     }
 
@@ -38,6 +39,7 @@ class Recorder {
         if (_session == null) {
             return false;
         }
+        quietFor(SAVE_QUIET_MS);
         _session.stop();
         var ok = _session.save();
         _session = null;

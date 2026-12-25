@@ -87,6 +87,7 @@ class TileCache {
             rank[key(t[0], t[1], t[2], t[3])] = j;
         }
         var pfBusy = pf.busy();
+        var hush = quiet();
         var i = 0;
         // a tile in Storage does not wait for a download slot: the loop goes on for it while both are busy
         while (i < _queue.size() && (_inFlight < TILE_REQUESTS || _loadK == null)) {
@@ -108,7 +109,7 @@ class TileCache {
                 }
                 continue;
             }
-            if (_inFlight >= TILE_REQUESTS) {
+            if (hush || _inFlight >= TILE_REQUESTS) {
                 continue; // no download slot: only a tile from Storage further on
             }
             // the next turns (Prefetch) before the ring around the screen
@@ -414,6 +415,20 @@ class TileCache {
 // 0 while the phone's server answers, else the code of the last request that did not reach it: a connection
 // error (-300 when the app is not running, -104 without the phone) or 423 (the server stopped in the app)
 var netState = 0;
+
+// System.getTimer() until which no request is started (SAVE_QUIET_MS), or null
+var quietUntil = null;
+
+function quietFor(ms as Number) as Void {
+    quietUntil = System.getTimer() + ms;
+}
+
+function quiet() as Boolean {
+    if (quietUntil != null && System.getTimer() - quietUntil >= 0) {
+        quietUntil = null;
+    }
+    return quietUntil != null;
+}
 
 function reached(code as Number) as Void {
     var down = code == 423 || code == -300 || code == -104 || (code < 0 && code > -100);

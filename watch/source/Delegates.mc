@@ -98,6 +98,7 @@ class MainDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function pushPauseMenu() as Void {
+        quietFor(PAUSE_QUIET_MS);
         var m = new WatchUi.Menu2({:title => "Paused"});
         addMenuItem(m, "Resume", null, :resume);
         addMenuItem(m, "Save", null, :save);
