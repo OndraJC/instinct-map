@@ -47,7 +47,8 @@ Garmin Connect must be installed and connected to the watch (it carries the watc
 ## What the app does
 
 - **Map server** (a foreground service): the watch's API, on 127.0.0.1 only. The switch in the header, and the
-  notification's Stop, turn it off; it then stays off, also after a phone restart. The watch says so.
+  notification's Stop, turn it off; it then stays off, also after a phone restart, until you turn it on or
+  open the app afresh. The watch says so.
 - **Screen** (`app/src/main/assets/index.html`): the routes and the active one on a map with a choice of map types,
   "1-bit (watch)" as the watch gets it, and **About & credits**.
 - **Planning**: long-press the map or "Plan a route", then tap points; each leg follows paths or is direct, with a

@@ -14,7 +14,7 @@ import android.os.IBinder
 /**
  * Keeps the server on 127.0.0.1:8770 answering the watch while the app is in the background (a foreground service
  * with a quiet notification). Stopped from the notification or the page, it stays off (also after a phone restart)
- * until started again on the page.
+ * until started again on the page or the app is opened afresh.
  */
 class ServerService : Service() {
     companion object {

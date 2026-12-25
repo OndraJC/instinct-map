@@ -9,8 +9,8 @@ android {
         applicationId = "app.instinctmap.companion"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.1.0-beta.16"
+        versionCode = 19
+        versionName = "0.1.0-beta.17"
     }
     // Google Play: the bundle is signed with the upload key (build.sh -p: the keystore's path and password in
     // UPLOAD_KEYSTORE / UPLOAD_KEYSTORE_PASSWORD); Play signs the installed app with its own key (Play App Signing)

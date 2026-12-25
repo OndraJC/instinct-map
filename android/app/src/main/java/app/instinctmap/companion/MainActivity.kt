@@ -44,7 +44,9 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Core.activityOpen = true
-        if (ServerService.wanted(this)) ServerService.start(this)
+        // opened afresh: the map server goes on, also after a Stop; only a screen Android restores (rotation, theme,
+        // memory) leaves a stopped one off
+        if (savedInstanceState == null || ServerService.wanted(this)) ServerService.start(this)
         Core.listen(this)?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
         web = WebView(this)
         val frame = FrameLayout(this) // a WebView ignores its own padding
