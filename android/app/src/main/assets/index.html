@@ -493,15 +493,16 @@ $('go').onclick = async () => {
 $('nope').onclick = () => choice(false);
 
 // ---- planning, full screen: a tap adds a point, a point is dragged to move it and tapped for its menu ----
-// Follow paths: each leg is found by BRouter in the app; a straight line where it finds no way, or only one
-// much longer than the straight line. The button chooses it for the points placed next: a point keeps in
-// .direct whether the leg to it is a straight line.
+// Follow paths: each leg is found by BRouter in the app; a straight line where it finds no way, or only a very
+// long way round (a point across a lake or a gorge): the info line then says so. The button chooses it for the
+// points placed next: a point keeps in .direct whether the leg to it is a straight line.
 let follow = true;
 // .keep: the leg to this point as it was in the route being edited, used while both of its ends stay put
 const point = (p, direct, keep = p.keep) => Object.assign(L.latLng(p.lat, p.lng), { direct, keep });
 const kept = (a, b) => b.keep?.from === id(a) && b.keep.to === id(b) ? b.keep.way
   : a.keep?.from === id(b) && a.keep.to === id(a) ? [...a.keep.way].reverse() : null; // reversed
-// "a|b" -> promise while asked, then the points; null: no path, so straight; false: the server was not reached
+// "a|b" -> promise while asked, then the points; null: no path, a number: only one of so many metres, so straight;
+// false: the server was not reached
 const legs = new Map();
 const id = p => p.lng.toFixed(5) + ',' + p.lat.toFixed(5);
 function leg(a, b) {
@@ -528,7 +529,9 @@ async function route(a, b) {
     // a point tapped beside a path is on it (no spur there and back); one far from any is kept
     if (map.distance(a, way[0]) > 150) way.unshift(a);
     if (map.distance(b, way[way.length - 1]) > 150) way.push(b);
-    return length(way) > 1.8 * map.distance(a, b) + 200 ? null : way;
+    // two or three times the straight line is common (a river, a railway, a slope); this is for the absurd ones
+    const metres = length(way);
+    return metres > 5 * map.distance(a, b) + 1000 ? metres : way;
   } catch {
     return false;
   }
@@ -570,8 +573,10 @@ function parts() {
     const straight = way.length === 2 && way[0] === plan[i] && way[1] === b;
     if (end && !end.equals(way[0])) way.unshift(end);
     end = way[way.length - 1];
-    const asked = b.direct || kept(plan[i], b) ? null : legs.get(id(plan[i]) + '|' + id(b));
-    return { way, straight, pending: asked instanceof Promise, lost: asked === false };
+    const asked = b.direct || kept(plan[i], b) ? undefined : legs.get(id(plan[i]) + '|' + id(b));
+    const lost = asked === false ? 'no path data' : asked === null ? 'no path'
+      : typeof asked === 'number' ? `path is ${(asked / 1000).toFixed(1)} km` : '';
+    return { way, straight, pending: asked instanceof Promise, lost };
   });
 }
 const path = () => plan.length < 2 ? [...plan] : parts().flatMap(l => l.way)
@@ -624,10 +629,10 @@ function drawPlan() {
     m.addTo(planLayer);
   });
   const drawn = plan.length > 1 ? parts() : [];
-  const busy = drawn.filter(l => l.pending).length, lost = drawn.filter(l => l.lost).length;
+  const busy = drawn.filter(l => l.pending).length, lost = drawn.map(l => l.lost).filter(Boolean).pop();
   $('planInfo').textContent = plan.length
     ? `${(length(way) / 1000).toFixed(2)} km · ${plan.length} point${plan.length > 1 ? 's' : ''}`
-      + (busy ? ` · ${pathData || 'finding path' + (busy > 1 ? 's (' + busy + ')' : '')}` : lost ? ' · no path data: straight' : '')
+      + (busy ? ` · ${pathData || 'finding path' + (busy > 1 ? 's (' + busy + ')' : '')}` : lost ? ` · ${lost}: straight` : '')
     : 'Tap the map to set the start';
   $('planInfo').classList.toggle('busy', busy > 0);
   if (busy) watchPathData();
